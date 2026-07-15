@@ -1,9 +1,8 @@
 ﻿import React, { useCallback, useEffect, useRef, useState } from "react";
 import { normalizationRules } from "../data/rules";
-import { commonWords } from "../data/commonWords";
+import CommonWordsReference from "./CommonWordsReference";
 import {
   AlertCircle,
-  ArrowRight,
   CheckCircle,
   ChevronLeft,
   ChevronRight,
@@ -950,15 +949,7 @@ export default function NormalizationTask({ user, userProfile }) {
                 </div>
               </div>
             ))
-          : commonWords.map((word, idx) => (
-              <div className="common-word-row" key={idx}>
-                <span className="common-word-noisy">{word.noisy}</span>
-                <span className="common-word-arrow">
-                  <ArrowRight size={13} />
-                </span>
-                <span className="common-word-normalized">{word.normalized}</span>
-              </div>
-            ))}
+          : <CommonWordsReference expanded={false} />}
       </div>
       {showRulesGuide && (
         <div className="rules-overlay-backdrop" role="dialog" aria-modal="true">
@@ -987,30 +978,7 @@ export default function NormalizationTask({ user, userProfile }) {
               </button>
             </div>
             {sidebarView === "words" ? (
-              <table className="rules-table">
-                <thead>
-                  <tr>
-                    <th>Noisy</th>
-                    <th>Normalized</th>
-                    <th>Label(s)</th>
-                    <th>Rule / notes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {commonWords.map((word, index) => (
-                    <tr key={index}>
-                      <td>
-                        <span className="rule-example">{word.noisy}</span>
-                      </td>
-                      <td>
-                        <span className="rule-example">{word.normalized}</span>
-                      </td>
-                      <td>{word.labels || "—"}</td>
-                      <td>{word.notes || "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <CommonWordsReference expanded />
             ) : (
               <table className="rules-table">
                 <thead>
