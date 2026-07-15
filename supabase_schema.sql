@@ -138,6 +138,8 @@ notify pgrst, 'reload schema';
 
 create index if not exists idx_assignments_user_task on public.assignments(user_id, task, status);
 create index if not exists idx_assignments_sentence on public.assignments(sentence_id);
+create unique index if not exists assignments_sentence_id_user_id_task_key
+  on public.assignments(sentence_id, user_id, task);
 create index if not exists idx_sentences_reliability on public.sentences(in_reliability);
 create index if not exists idx_normalizations_user on public.normalizations(user_id);
 create index if not exists idx_labelings_user on public.labelings(user_id);

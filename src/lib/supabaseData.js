@@ -1,6 +1,8 @@
 import { supabase, isSupabaseConfiguredFlag } from './supabase';
 import { LABEL_COLUMNS } from './supabaseSchema';
 import { buildAssignmentPlan } from './assignmentPlan';
+import { replaceAssignments } from './assignmentPersistence';
+import { fetchAllRows, fetchRowsByIds } from './supabasePagination';
 import { demoSentenceIds, shouldRemoveDemoSeeds } from './importPlanning';
 import { isAssignmentAnnotator } from './annotatorFilters';
 
@@ -59,23 +61,26 @@ export async function getSentencesForAnnotator(userProfile, task) {
     const userId = userProfile?.id || userProfile?.uid;
     if (!userId) return [];
 
-    let { data: assignments, error: assignmentError } = await supabase
-      .from('assignments')
-      .select('sentence_id')
-      .eq('user_id', userId)
-      .eq('task', 'normalization');
-
-    if (assignmentError) throw assignmentError;
+    let assignments = await fetchAllRows(
+      supabase,
+      'assignments',
+      'sentence_id',
+      'sentence_id',
+      1000,
+      (query) => query.eq('user_id', userId).eq('task', 'normalization'),
+    );
 
     if (!assignments || assignments.length === 0) {
       try {
         await createAssignments();
-        const retry = await supabase
-          .from('assignments')
-          .select('sentence_id')
-          .eq('user_id', userId)
-          .eq('task', 'normalization');
-        assignments = retry.data || [];
+        assignments = await fetchAllRows(
+          supabase,
+          'assignments',
+          'sentence_id',
+          'sentence_id',
+          1000,
+          (query) => query.eq('user_id', userId).eq('task', 'normalization'),
+        );
       } catch (err) {
         console.warn('Assignment creation skipped; using deterministic test slice.', err);
       }
@@ -85,28 +90,32 @@ export async function getSentencesForAnnotator(userProfile, task) {
     if (sentenceIds.length > 0) {
       // Reliability sentences are a SUBSET of the main set, so normalization
       // covers every assigned sentence regardless of the in_reliability flag.
-      const { data, error } = await supabase
-        .from('sentences')
-        .select('*')
-        .in('id', sentenceIds)
-        .order('original_index', { ascending: true });
-
-      if (error) throw error;
-      return data || [];
+      const assignedSentences = await fetchRowsByIds(
+        supabase,
+        'sentences',
+        '*',
+        'id',
+        sentenceIds,
+      );
+      return assignedSentences.sort((left, right) => (
+        (left.original_index ?? 0) - (right.original_index ?? 0)
+        || String(left.id).localeCompare(String(right.id))
+      ));
     }
 
-    const { data: fallbackRows, error: fallbackError } = await supabase
-      .from('sentences')
-      .select('*')
-      .order('original_index', { ascending: true });
-
-    if (fallbackError) throw fallbackError;
-    return sliceForAnnotator(fallbackRows || [], userProfile);
+    const fallbackRows = await fetchAllRows(supabase, 'sentences', '*', 'original_index');
+    return sliceForAnnotator(fallbackRows, userProfile);
   }
 
   if (task === 'reliability') {
-    const { data } = await supabase.from('sentences').select('*').eq('in_reliability', true).order('original_index', { ascending: true });
-    return data || [];
+    return fetchAllRows(
+      supabase,
+      'sentences',
+      '*',
+      'original_index',
+      1000,
+      (query) => query.eq('in_reliability', true),
+    );
   }
 
   return [];
@@ -173,14 +182,9 @@ export async function loadExistingLabeling(userId) {
   return response.data || [];
 }
 
-// createAssignments does a non-atomic delete-all-then-insert-all against the
-// assignments table. It's triggered from several uncoordinated places
-// (after each CSV import, and every time the admin Dataset tab loads), so
-// without this guard, two calls landing close together can race: one call's
-// delete can run against a table the other has already repopulated,
-// producing a "duplicate key value violates unique constraint" error and
-// leaving assignments in a half-written state. Concurrent callers now share
-// the one in-flight run instead of starting their own.
+// Assignment rebuilding is triggered from several places in the same tab.
+// Share one in-flight run locally; the persistence layer also uses an upsert
+// so concurrent tabs cannot fail when they rebuild the same assignment key.
 let createAssignmentsInFlight = null;
 
 export function createAssignments() {
@@ -211,19 +215,16 @@ async function runCreateAssignments() {
 
   // Normalization covers ALL sentences; reliability-flagged ones are a subset
   // that additionally get labeled by all annotators (see below).
-  const { data: sentences, error: sentenceError } = await supabase
-    .from('sentences')
-    .select('id, original_index, in_reliability')
-    .order('original_index', { ascending: true });
-  if (sentenceError) throw sentenceError;
+  const sentences = await fetchAllRows(
+    supabase,
+    'sentences',
+    'id, original_index, in_reliability',
+    'original_index',
+  );
 
-  const plan = buildAssignmentPlan(sentences || [], distributionAnnotators);
+  const plan = buildAssignmentPlan(sentences, distributionAnnotators);
 
-  await supabase.from('assignments').delete().neq('id', -1);
-  if (plan.assignments.length > 0) {
-    const { error: insertError } = await supabase.from('assignments').insert(plan.assignments);
-    if (insertError) throw insertError;
-  }
+  await replaceAssignments(supabase, plan.assignments);
 
   return {
     assignments: plan.assignments.length,
@@ -360,4 +361,3 @@ export async function deleteAllData() {
   
   return { deleted: true };
 }
-
