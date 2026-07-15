@@ -8,6 +8,7 @@ import {
   summarizeProgressRows,
 } from "../../lib/adminProgress";
 import { subscribeToProgressChanges } from "../../lib/progressRealtime";
+import { loadProgressSourceData } from "../../lib/adminDataLoaders";
 
 function ProgressMeter({ count, total, percent }) {
   return (
@@ -49,27 +50,14 @@ export default function ProgressTab() {
     setError("");
 
     try {
-      const [annotatorsResponse, sentencesResponse, assignmentsResponse, normalizationsResponse, labelingsResponse] =
-        await Promise.all([
-          supabase
-            .from("users")
-            .select("id, name, email, photo_url, role, status, created_at")
-            .order("name"),
-          supabase.from("sentences").select("id, in_reliability, noisy_text"),
-          supabase.from("assignments").select("sentence_id, user_id, task"),
-          supabase.from("normalizations").select("sentence_id, user_id, normalized_text, submitted_at"),
-          supabase.from("labelings").select("sentence_id, user_id, labels, submitted_at"),
-        ]);
+      const { annotators, sentences, assignments, normalizations, labelings } =
+        await loadProgressSourceData(supabase);
 
-      const responses = [annotatorsResponse, sentencesResponse, assignmentsResponse, normalizationsResponse, labelingsResponse];
-      const failed = responses.find((response) => response.error);
-      if (failed) throw failed.error;
-
-      const baseAnnotators = (annotatorsResponse.data || []).filter(
+      const baseAnnotators = annotators.filter(
         (user) => user.role !== "admin" && (!user.status || user.status === "active"),
       );
       const annotatorMap = new Map(baseAnnotators.map((user) => [user.id, user]));
-      [...(normalizationsResponse.data || []), ...(labelingsResponse.data || [])].forEach((entry) => {
+      [...normalizations, ...labelings].forEach((entry) => {
         if (entry.user_id && !annotatorMap.has(entry.user_id)) {
           annotatorMap.set(entry.user_id, {
             id: entry.user_id,
@@ -84,10 +72,10 @@ export default function ProgressTab() {
       setRows(
         buildAnnotatorProgressRows({
           annotators: Array.from(annotatorMap.values()),
-          assignments: assignmentsResponse.data || [],
-          normalizations: normalizationsResponse.data || [],
-          labelings: labelingsResponse.data || [],
-          sentences: sentencesResponse.data || [],
+          assignments,
+          normalizations,
+          labelings,
+          sentences,
         }),
       );
     } catch (err) {

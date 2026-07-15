@@ -2,6 +2,10 @@
 import { AlertTriangle, Download, RefreshCw } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { computeAlphaReport, MAIN_KALPHA_LABELS } from "../../lib/krippendorff";
+import {
+  loadReliabilitySourceData,
+  summarizeReliabilityCoverage,
+} from "../../lib/adminDataLoaders";
 
 const THRESHOLD = 0.8;
 
@@ -54,31 +58,10 @@ export default function ReliabilityTab() {
     setLoading(true);
     setError("");
     try {
-      const sentencesResponse = await supabase
-        .from("sentences")
-        .select("id, noisy_text, in_reliability")
-        .eq("in_reliability", true)
-        .order("original_index", { ascending: true });
-      if (sentencesResponse.error) throw sentencesResponse.error;
-
-      const reliabilitySentences = sentencesResponse.data || [];
-      const sentenceIds = reliabilitySentences.map((sentence) => sentence.id);
-      const [labelingsResponse, usersResponse] = await Promise.all([
-        sentenceIds.length
-          ? supabase
-              .from("labelings")
-              .select("sentence_id, user_id, labels, needs_review, submitted_at")
-              .in("sentence_id", sentenceIds)
-          : { data: [], error: null },
-        supabase.from("users").select("id, name, email, role, status"),
-      ]);
-
-      if (labelingsResponse.error) throw labelingsResponse.error;
-      if (usersResponse.error) throw usersResponse.error;
-
-      setSentences(reliabilitySentences);
-      setLabelings(labelingsResponse.data || []);
-      setUsers(usersResponse.data || []);
+      const data = await loadReliabilitySourceData(supabase);
+      setSentences(data.sentences);
+      setLabelings(data.labelings);
+      setUsers(data.users);
     } catch (err) {
       console.error(err);
       setError(err?.message || "Failed to load reliability alpha data.");
@@ -108,6 +91,7 @@ export default function ReliabilityTab() {
   );
 
   const report = useMemo(() => computeAlphaReport(alphaInput, THRESHOLD), [alphaInput]);
+  const coverage = useMemo(() => summarizeReliabilityCoverage(labelings), [labelings]);
 
   const sentenceMap = useMemo(
     () => new Map(sentences.map((sentence) => [sentence.id, sentence])),
@@ -199,6 +183,14 @@ export default function ReliabilityTab() {
         <>
           <div className="admin-dataset-stats">
             <div className="admin-card admin-stat-card">
+              <span>Saved Ratings</span>
+              <strong>{coverage.savedRatings.toLocaleString()}</strong>
+            </div>
+            <div className="admin-card admin-stat-card">
+              <span>Comparable Sentences</span>
+              <strong>{coverage.comparableSentences.toLocaleString()}</strong>
+            </div>
+            <div className="admin-card admin-stat-card">
               <span>Weighted Alpha</span>
               <strong>{formatAlpha(report.weightedAlpha)}</strong>
             </div>
@@ -276,4 +268,3 @@ export default function ReliabilityTab() {
     </div>
   );
 }
-

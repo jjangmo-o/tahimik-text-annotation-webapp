@@ -4,6 +4,7 @@ import { supabase } from "../../lib/supabase";
 import { createAssignments, deleteAllData } from "../../lib/supabaseData";
 import { LABEL_COLUMNS } from "../../lib/supabaseSchema";
 import { isAssignmentAnnotator } from "../../lib/annotatorFilters";
+import { annotatorSubtitle } from "../../lib/datasetPresentation";
 
 const PAGE_SIZE = 20;
 
@@ -510,7 +511,7 @@ export default function AssignTab() {
                   {annotatorsData.map((annotator, index) => (
                     <th key={annotator.id}>
                       <div>{annotatorTitle(index)}</div>
-                      <div className="admin-table-sub">{annotator.name || annotator.email}</div>
+                      <div className="admin-table-sub">{annotatorSubtitle(annotator, index)}</div>
                     </th>
                   ))}
                 </tr>
@@ -559,7 +560,7 @@ export default function AssignTab() {
                   {annotatorsData.map((annotator, index) => (
                     <th key={annotator.id}>
                       <div>{annotatorTitle(index)}</div>
-                      <div className="admin-table-sub">{annotator.name || annotator.email}</div>
+                      <div className="admin-table-sub">{annotatorSubtitle(annotator, index)}</div>
                     </th>
                   ))}
                 </tr>
@@ -607,5 +608,4 @@ export default function AssignTab() {
     </div>
   );
 }
-
 
