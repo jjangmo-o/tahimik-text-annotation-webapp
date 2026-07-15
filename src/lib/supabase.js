@@ -122,6 +122,14 @@ function createFallbackQuery(table) {
       query.filters.push((row) => row[column] !== value);
       return query;
     },
+    not(column, operator, value) {
+      if (operator === 'is' && value === null) {
+        query.filters.push((row) => row[column] !== null && row[column] !== undefined);
+      } else {
+        query.filters.push((row) => row[column] !== value);
+      }
+      return query;
+    },
     in(column, values) {
       const valueSet = new Set(values || []);
       query.filters.push((row) => valueSet.has(row[column]));

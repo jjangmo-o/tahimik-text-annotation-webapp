@@ -339,6 +339,32 @@ export function getLabelKeys() {
   return LABEL_COLUMNS;
 }
 
+// Clears every saved answer (normalizations + labelings) without touching
+// the imported dataset, task distribution, or accounts - for wiping test
+// answers before handing the site to real annotators, without needing to
+// re-import 15k/3k sentences or re-run distribution afterward.
+//
+// Uses a NOT-NULL-column match-everything predicate (sentence_id is `not
+// null` on both tables) rather than a sentinel-value comparison, matching
+// the fix in assignmentPersistence.js - a numeric-sentinel predicate like
+// `.neq('id', -1)` silently matches nothing (deletes 0 rows) once a column
+// isn't the type it assumes.
+export async function resetAnnotatorProgress() {
+  const errors = [];
+
+  const normResponse = await supabase.from('normalizations').delete().not('sentence_id', 'is', null);
+  if (normResponse?.error) errors.push(`Normalizations: ${normResponse.error.message}`);
+
+  const labelResponse = await supabase.from('labelings').delete().not('sentence_id', 'is', null);
+  if (labelResponse?.error) errors.push(`Labelings: ${labelResponse.error.message}`);
+
+  if (errors.length > 0) {
+    throw new Error(`Failed to reset some progress: ${errors.join('; ')}`);
+  }
+
+  return { reset: true };
+}
+
 export async function deleteAllData() {
   // Keep users to preserve auth state
   const errors = [];

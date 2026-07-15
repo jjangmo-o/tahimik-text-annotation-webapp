@@ -1,7 +1,7 @@
 ﻿import React, { useEffect, useMemo, useState } from "react";
-import { RefreshCw, Search, Trash2 } from "lucide-react";
+import { RefreshCw, RotateCcw, Search, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
-import { createAssignments, deleteAllData } from "../../lib/supabaseData";
+import { createAssignments, deleteAllData, resetAnnotatorProgress } from "../../lib/supabaseData";
 import { LABEL_COLUMNS } from "../../lib/supabaseSchema";
 import { isAssignmentAnnotator } from "../../lib/annotatorFilters";
 import { annotatorSubtitle } from "../../lib/datasetPresentation";
@@ -121,6 +121,7 @@ export default function AssignTab() {
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("success");
   const [deleting, setDeleting] = useState(false);
+  const [resettingProgress, setResettingProgress] = useState(false);
   const [activeTab, setActiveTab] = useState("normalization");
   const [page, setPage] = useState(0);
   const [searchInput, setSearchInput] = useState("");
@@ -325,6 +326,28 @@ export default function AssignTab() {
   };
 
 
+  const handleResetProgress = async () => {
+    const confirmed = window.confirm(
+      "Reset all annotator progress? This permanently deletes every saved normalization and reliability answer for all annotators. " +
+        "The imported dataset and task assignments are NOT affected — annotators will see the same sentences, just with nothing answered yet. This cannot be undone.",
+    );
+    if (!confirmed) return;
+
+    setResettingProgress(true);
+    setMessage("");
+    try {
+      await resetAnnotatorProgress();
+      await loadDataset();
+      setMessage("Annotator progress reset. All saved answers were cleared; the dataset and assignments are untouched.");
+      setMessageType("success");
+    } catch (err) {
+      console.error(err);
+      setMessage(err?.message || "Failed to reset progress.");
+      setMessageType("error");
+    }
+    setResettingProgress(false);
+  };
+
   const handleDeleteAll = async () => {
     const confirmed = window.confirm(
       "Are you sure? This will delete ALL sentences, normalizations, labelings, and assignments. This cannot be undone.",
@@ -393,8 +416,17 @@ export default function AssignTab() {
           </button>
           <button
             className="btn btn-secondary"
+            onClick={handleResetProgress}
+            disabled={resettingProgress}
+            title="Delete every saved answer, keep the dataset and assignments"
+          >
+            <RotateCcw size={15} /> {resettingProgress ? "Resetting..." : "Reset Progress"}
+          </button>
+          <button
+            className="btn btn-secondary"
             onClick={handleDeleteAll}
             disabled={deleting}
+            title="Delete sentences, answers, and assignments — everything"
           >
             <Trash2 size={15} /> {deleting ? "Deleting..." : "Delete All Data"}
           </button>
