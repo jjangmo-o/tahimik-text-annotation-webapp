@@ -25,6 +25,7 @@ import {
   isNormalizationEntryAnswered,
 } from "../lib/normalizationQueue";
 import { saveBeforeNavigation } from "../lib/saveBeforeNavigation";
+import { isEscapeKey } from "../lib/dialogKeyboard";
 
 const DEBOUNCE_MS = 2000;
 const NORMALIZATION_GUIDE_ROWS = [
@@ -215,6 +216,16 @@ export default function NormalizationTask({ user, userProfile }) {
   const progressIdKey = user?.uid
     ? `tahimik-progress:${user.uid}:normalization:selected-id`
     : "";
+  useEffect(() => {
+    if (!showRulesGuide) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (isEscapeKey(event)) setShowRulesGuide(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showRulesGuide]);
+
   const setDraftValueForSentence = useCallback((sentenceId, text) => {
     if (!sentenceId) return;
     const nextDraftValues = {
