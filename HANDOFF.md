@@ -10,7 +10,7 @@ The application is live and connected to Supabase.
 - Deployment repository: `https://github.com/Kamigumi/tahimik-annotator`
 - Deployment branch: `main`
 - Supabase project ID: `ivugeauyzgtyusxvpweh`
-- Current deployed commit: `e0e542d`
+- Current deployed commit: `6cb4d08`
 - Push remote: `myrepo`
 - Do not push to `origin`; it points to the original repository the user does not own.
 
@@ -228,19 +228,88 @@ to re-import or re-distribute:
   since that fix landed — not something this change introduced, but it's
   fixed now (`.not()` added to the fallback query engine in `supabase.js`).
 
+## Four testing-feedback changes (commit `6cb4d08`)
+
+1. **`@juan` → `@ANON`** in the N-CAPS-02 rule example — fixed in both
+   `data/rules.js` (sidebar list) and `NormalizationTask.jsx`'s
+   `NORMALIZATION_GUIDE_ROWS` (the separate hardcoded array the expanded
+   overlay reads from — these two arrays still aren't unified into one
+   source of truth; a future cleanup could fix that, but wasn't in scope
+   here, just keep both in sync if either changes again).
+
+2. **No more per-annotator reliability shuffle.** `ReliabilityLabelingTask.jsx`
+   used to generate a random per-user order (`reliability_shuffle_order` on
+   `users`) so all 3 annotators saw the same 3,000 sentences in different
+   orders. Now everyone gets the same `original_index` order straight from
+   `getSentencesForAnnotator`. This directly targets the "0 comparable
+   sentences" issue noted earlier in this file — independently shuffled
+   queues meant nobody's completed sets overlapped until they'd each
+   finished almost everything, so alpha was uncomputable for a long time.
+   Same order means overlap starts almost immediately. The `reliability_
+   shuffle_order` column/field is still written on save (harmless no-op,
+   nothing reads it for ordering anymore) — left alone rather than touching
+   more files than the fix needed.
+
+3. **Reliability export unified.** Export Data → "Download Reliability CSV"
+   used to be a different, wider shape (9 separate label columns) than the
+   Reliability (α) tab's "Export alpha coding matrix" (`sentence_id, rater,
+   label, value`). User confirmed they want the long format everywhere, so
+   both now share one row-builder: `src/lib/alphaExport.js`'s
+   `buildAlphaCodingMatrixRows(labelings, users)`. Sorted by sentence_id
+   then rater so a sentence's 3 annotators always sit together in the file.
+   Also fixed in passing: the old `exportReliability()` did a bare
+   `.select("*")` with no pagination — same "silently caps at Supabase's
+   1,000-row default" class of bug already fixed elsewhere in the admin
+   views — now reuses the already-paginated `loadReliabilitySourceData()`.
+   **Not directly unit-testable**: `alphaExport.js` imports `MAIN_KALPHA_
+   LABELS` from `krippendorff.ts`, and TypeScript source can't run under
+   plain `node --test`. Verified live in the browser instead (captured the
+   actual CSV blob content and checked it byte-for-byte against the
+   expected format) — same approach `krippendorff.ts` itself needs.
+
+4. **"Browse Unanswered" picker**, both task screens: a searchable list
+   (sentence ID or text preview) of the annotator's remaining unanswered
+   sentences; clicking one jumps straight to it instead of only being
+   reachable by stepping through Previous/Next one at a time.
+   - Shared component: `src/components/UnansweredPicker.jsx`, used
+     identically by both `NormalizationTask.jsx` and
+     `ReliabilityLabelingTask.jsx` — don't fork it per screen.
+   - Reuses each screen's *existing* unanswered-filtering logic rather than
+     re-implementing it: `buildNormalizationVisibleSentences(...,
+     showUnansweredOnly: true)` for Normalization, a plain `.filter(...
+     !isReliabilityAnswered)` for Reliability (matches what its
+     "Unanswered only" checkbox already used).
+   - Search logic extracted to `src/lib/unansweredSearch.js`
+     (`filterUnansweredSentences`), unit tested.
+   - Caps rendered rows at 300 (a fresh annotator can have 5,000 unanswered
+     normalization sentences — don't render all of them unfiltered; the
+     search box is the intended way to actually find something in a list
+     that size). Shows a hint when truncated.
+   - Jumping always flushes/awaits whatever save is in flight first
+     (`flushCurrentDraft()` for Normalization, `saveBeforeNavigation(...
+     latestSaveRef...)` for Reliability) so nothing in progress is lost.
+
+Also generalized the shared search-box/empty-state CSS classes (were
+`common-words-*`, now `panel-*`) since `CommonWordsReference.jsx` and the
+new picker both need them now, not just the word reference.
+
 ## Verification
 
-Current verification results at commit `65bb017`:
+Current verification results at commit `6cb4d08`:
 
-- `node --test tests/*.test.mjs`: 38/38 passing.
+- `node --test tests/*.test.mjs`: 44/44 passing.
 - `npm run build`: passing.
 - `npm run lint`: exits successfully with existing warnings (no new ones).
-- Verified live in a local dev session against real Supabase (not demo
-  mode): both toggles (Normalization's Rules/Common Words, Reliability's
-  Labels/Common Words) in compact and expanded states, search filtering
-  correctly in both states on both screens, label examples (16 blocks,
-  correct content), Escape-close, and the contrast fix confirmed in both
-  light and dark themes via computed styles.
+- Verified live in a local dev session (demo/local-fallback mode, seeded
+  with 10 sentences for a more meaningful test than the 3-row default): both
+  annotator1 and annotator2 land on the same `RAW-00001` first and step
+  through the same `RAW-00002...00005` sequence — no shuffle. Browse
+  Unanswered on both screens: count updates correctly after answering one,
+  search narrows to an exact match, clicking closes the overlay and jumps to
+  the right sentence. `@ANON` confirmed in the expanded rules overlay,
+  `@juan` fully gone. Reliability CSV export captured directly from the
+  Blob before download and diffed against the expected
+  `sentence_id,rater,label,value` shape, byte for byte.
 - Confirmed live on Vercel afterward — see commit hash above matches what
   `Current deployed commit` at the top of this file says once updated.
 
@@ -269,6 +338,7 @@ Vercel deploys `myrepo/main`. Confirm the live HTML serves the new hashed JS/CSS
 ## Recent commits
 
 ```text
+6cb4d08 Anonymize example username, drop reliability shuffle, unify export, add unanswered picker
 e0e542d Add Reset Progress: clear saved answers without touching the dataset
 65bb017 Add expand/search to Reliability labels, share Common Words everywhere
 7be174a Add Common Words reference alongside Normalization Rules in the sidebar
