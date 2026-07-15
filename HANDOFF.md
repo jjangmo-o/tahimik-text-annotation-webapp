@@ -1,251 +1,211 @@
-# TAHIMIK Annotation Platform — Handoff
+# TAHIMIK Annotation Platform - Handoff
 
-Written 2026-07-15 for continuing this work in a different tool (Codex). Read this
-before touching anything — several fixes were deployed to production data, and
-one thing is still **PENDING confirmation from the user** (see top of To-Do).
+Updated 2026-07-15 for continuing development in Claude, Antigravity, or another coding tool.
 
-## What this project is
+## Current state
 
-A 3-annotator + 1-admin web app for two linked tasks over a Filipino social-media
-text dataset:
-- **Normalization** — annotators clean up noisy text (typos, elongation, slang → standard form).
-- **Reliability labeling** — annotators tag noise categories (9 labels) on a subset
-  of the same sentences, for inter-annotator agreement (Krippendorff's α).
+The application is live and connected to Supabase.
 
-Stack: React 19 + Vite 8 (plain JS/JSX, one `.ts` file), Supabase (Postgres + Auth +
-Realtime) as backend, deployed on Vercel.
+- Live site: `https://tahimik-annotator.vercel.app/`
+- Deployment repository: `https://github.com/Kamigumi/tahimik-annotator`
+- Deployment branch: `main`
+- Supabase project ID: `ivugeauyzgtyusxvpweh`
+- Current deployed commit: `6504cee`
+- Push remote: `myrepo`
+- Do not push to `origin`; it points to the original repository the user does not own.
 
-## Where things live
+Stack: React 19, Vite 8, Supabase Postgres/Auth/Realtime, Vercel. Most code is JavaScript/JSX; the Krippendorff alpha implementation is TypeScript.
 
-| What | Where |
-|---|---|
-| Code (deploy source) | `github.com/Kamigumi/tahimik-annotator`, branch `main` — **this is the repo Vercel imports from**. The user does not own the original `jjangmo-o/tahimik-text-annotation-webapp` repo this was cloned from originally, so all work moved to their own repo. |
-| Live site | `https://tahimik-annotator.vercel.app/` |
-| Supabase project | `ivugeauyzgtyusxvpweh` (`https://ivugeauyzgtyusxvpweh.supabase.co`) |
-| Local project dir | `tahimik-text-annotation-webapp/` (this file's directory) |
-| Local git remotes | `origin` = the repo the user doesn't own (do not push there); `myrepo` = `Kamigumi/tahimik-annotator` (push here) |
+## Product decisions
 
-## Accounts
+These supersede earlier audit requirements and should not be changed without asking the user.
 
-Login is email+password against Supabase Auth. The app **auto-creates** each
-account (with the correct role) on its first sign-in — nothing to provision
-manually, as long as Supabase's "Confirm email" setting is OFF (it was turned
-off; if login ever starts failing, check that setting first).
+- Exactly 3 annotators and 1 admin.
+- Normalization dataset: 15,000 unique sentences.
+- Each normalization sentence is assigned to one annotator: 5,000 per annotator.
+- Reliability dataset: 3,000 sentences that are a subset of the same 15,000 rows, marked with `in_reliability = true`.
+- Every reliability sentence is assigned to all 3 annotators: 3,000 per annotator and 9,000 reliability assignments total.
+- Total assignment rows: 15,000 normalization + 9,000 reliability = 24,000.
+- Each annotator has 8,000 tasks: 5,000 normalization + 3,000 reliability.
+- Reliability has 9 labels: `ABBR`, `ELONG`, `CAPS`, `PUNC`, `ORTHO`, `EMOJI`, `CS`, `MORPH`, `SLANG`.
+- There are 17 normalization rules.
+- No NEEDS_REVIEW or Notes controls in the annotator UI. The old backend columns may still exist but are unused.
+- Reliability export remains long format; the user chose not to use the earlier wide-format proposal.
 
-Four accounts: admin, annotator1, annotator2, annotator3, all `@...tahimik.com`.
-Credentials are **not repeated here** — they're defined in
-`src/lib/supabase.js` (`KNOWN_TEST_ACCOUNTS`), which is already committed to
-this repo. Ask the user directly for the passwords rather than duplicating
-them into another file. `@tahimik.com` (not `.local`) because Supabase's
-signup validator rejects `.local` addresses; no email is ever sent to these —
-they're login IDs only.
+## Dataset files and imports
 
-Env vars (`.env.local`, not committed — also set in Vercel's project settings):
+The source files used were:
+
+- `Data Collected (15K) - Raw_Data.csv`
+- `Data Collected (15K) - Reliability_Data.csv`
+
+Expected columns:
+
+- Normalization: `Raw_ID, Raw_Noisy_Sentence`
+- Reliability: `Reliability_ID, Sentence_ID, Raw_Noisy_Sentence`
+
+For reliability imports, `Sentence_ID` references the normalization row's `Raw_ID`. Importing reliability data updates the existing sentence with `in_reliability = true`; it must not create a separate mutually exclusive pool.
+
+The normalization file contained about 410 broken duplicate-ID rows with blank text. Import skips blank/broken rows. Production now contains exactly 15,000 usable sentences and exactly 3,000 reliability flags.
+
+Important code:
+
+- `src/components/admin/ImportTab.jsx`
+- `src/lib/supabaseData.js`
+- `src/lib/importPlanning.js`
+- `src/lib/taskDatasetCounts.js`
+
+## Production database state
+
+Production was repaired and directly verified on 2026-07-15:
+
+| Item | Count |
+|---|---:|
+| Unique sentences | 15,000 |
+| Reliability subset | 3,000 |
+| Active annotators | 3 |
+| Normalization assignments | 15,000 |
+| Reliability (`task = labeling`) assignments | 9,000 |
+| Total assignments | 24,000 |
+
+Per annotator: exactly 5,000 normalization and 3,000 labeling assignments.
+
+No assignment cleanup is pending. The earlier duplicate-key failure and incomplete 1,513-row assignment table have already been repaired.
+
+## Supabase and security
+
+Environment variables are in local `.env.local` and Vercel settings:
+
+```text
+VITE_SUPABASE_URL=<project URL>
+VITE_SUPABASE_ANON_KEY=<anon key>
 ```
-VITE_SUPABASE_URL=https://ivugeauyzgtyusxvpweh.supabase.co
-VITE_SUPABASE_ANON_KEY=<anon key, ask the user — never the service_role key>
+
+Never place the service-role key in client code. Credentials for the four known accounts currently live in `src/lib/supabase.js`; do not repeat them in documentation or chat output.
+
+When Supabase variables are absent, the app uses its local/demo fallback in `src/lib/supabase.js`.
+
+Schema and RLS are in `supabase_schema.sql`. It contains idempotent column repairs because the production tables predated the final schema, repaired foreign keys, RLS policies, Realtime publication, and the assignment conflict index:
+
+```sql
+assignments_sentence_id_user_id_task_key
 ```
-Without these set, the app runs in **local/demo mode** (data in `localStorage`
-only, fake Supabase client in `src/lib/supabase.js`) — useful for offline demos,
-useless for real multi-annotator work.
 
-**Local dev gotcha:** `vite.config.js` pins `root`/`envDir` to the project
-directory so `.env.local` loads regardless of launch cwd — this was fixed
-because running `npm run dev` via `npm --prefix <dir>` from one level up
-silently dropped into demo mode. Always `cd` into the project dir first, or
-rely on the pinned config.
+## Assignment rebuild fixes
 
-## The core data model (the thing most likely to get re-broken)
+Commit `8c048bd` fixed several related production failures.
 
-- `sentences` table: **15,000 rows total.** 3,000 of those *same* rows are also
-  flagged `in_reliability = true`. Reliability is a **subset of normalization**,
-  not a separate pool — this was explicitly confirmed with the user twice.
-- **Normalization**: every one of the 15,000 sentences is assigned to exactly
-  one of the 3 annotators (5,000 each, disjoint, ordered by `original_index`).
-- **Reliability**: the 3,000 `in_reliability = true` sentences are each
-  assigned to **all 3** annotators (so the same 3,000 get labeled 3× for
-  agreement scoring).
-- Reliability labels: **9 categories** (ABBR, ELONG, CAPS, PUNC, ORTHO, EMOJI,
-  CS, MORPH, SLANG) — the user explicitly confirmed this is correct, *not* the
-  larger 14-label set that was in an earlier spec draft. Krippendorff's α in
-  the admin "Reliability (α)" tab is computed over these same 9.
-- Import: two separate CSVs (`Raw_ID, Raw_Noisy_Sentence` for normalization;
-  `Reliability_ID, Sentence_ID, Raw_Noisy_Sentence` for reliability). The
-  reliability CSV's `Sentence_ID` column points back into the normalization
-  CSV's `Raw_ID` — importing it flips `in_reliability = true` on the
-  **existing** row rather than creating a new one. This is implemented in
-  `importSentenceRows()` in `src/lib/supabaseData.js`.
-- `NORMALIZE_GUIDE` rules count is **17**, not 16 — confirmed correct by the
-  user despite an earlier spec saying 16. No NEEDS_REVIEW toggle or Notes
-  field exists in the UI — confirmed intentional (backend columns exist but
-  stay unused).
+### Root causes
 
-## Everything done so far, in order
+1. Assignment replacement ignored delete errors.
+2. It used plain inserts, so concurrent tabs could hit duplicate unique keys.
+3. The delete predicate assumed numeric assignment IDs, but production uses UUID IDs.
+4. Supabase's default 1,000-row response cap meant only 1,000 of 15,000 sentences were used to build assignments.
+5. Annotator queue reads were also truncated to 1,000 rows.
 
-### 1. Full feature audit (static + live, local/demo mode)
-Read every component, ran build/lint, drove the app in a browser as each role.
-Produced a scored report (pass/partial/fail/missing) against a large feature
-spec. Key findings the user then triaged one by one (see next section).
+### Current behavior
 
-### 2. Fixes approved from that audit (all shipped, commit `b5ead59` onward)
-- Import recognizes `Sentence_ID` and preserves provided IDs (previously
-  ignored the exact column name the spec asked for and generated random IDs).
-- Normalization `<textarea>` gets `autoCorrect/autoCapitalize/autoComplete="off"`,
-  `spellCheck={false}`.
-- Krippendorff α narrowed to the 9 real labels (was 11, included 2 the UI
-  can't even set).
-- Reliability made a subset of normalization (see data model above) —
-  previously the two were disjoint pools.
-- Fixed mojibake (corrupted emoji) in the normalization rules overlay.
-- Added RLS DELETE policies for `normalizations`/`labelings`/`events` (only
-  select/insert/update existed; admin's "Delete All Data" would have failed
-  against real RLS).
-- Normalization CSV export gained the original noisy-text column.
-- Fixed the "Reliability (α)" tab's heading literally rendering `α` as
-  text instead of the α glyph (JSX text nodes don't interpret `\u` escapes).
+- `src/lib/assignmentPersistence.js` deletes assignments using the stable `task` column, checks errors, then performs conflict-aware upserts.
+- Writes are batched in groups of 1,000.
+- `src/lib/supabasePagination.js` pages all large Supabase reads.
+- `src/lib/assignmentPlan.js` creates the exact 15,000 + 9,000 distribution.
+- An in-tab in-flight promise guard still prevents duplicate rebuilds in the same browser tab.
+- Cross-tab collisions are handled by the unique-key upsert.
 
-**Explicitly confirmed as correct, NOT bugs** (don't "fix" these again):
-9 reliability labels (not 14), 17 normalization rules (not 16), no
-NEEDS_REVIEW/Notes UI, no tab/window-switch detection (doesn't exist, and
-that's fine).
+## Save and Realtime behavior
 
-### 3. Realtime progress + assignment-count plan (commit `b5ead59`)
-A separate plan (`docs/superpowers/plans/2026-07-14-realtime-progress.md`) had
-already been implemented in the working tree (by an earlier session/tool) when
-this session picked it up — this session verified it, ran its test suite, and
-committed/deployed it. What it does:
-- `src/lib/assignmentPlan.js` — pure function building the exact 5,000+3,000
-  per-annotator split described above. Tested in `tests/assignmentPlan.test.mjs`.
-- `src/lib/importPlanning.js` — removes the 3 built-in demo seed sentences
-  (`demo-s1/2/3`) automatically the first time a real CSV is imported in local
-  fallback mode, so they don't linger in a real dataset.
-- `src/lib/saveBeforeNavigation.js` — Normalization/Reliability screens now
-  await the save before advancing on Next/Previous, so clicking through fast
-  can't silently skip an unsaved answer.
-- `src/lib/progressRealtime.js` — admin Progress tab subscribes to Supabase
-  Realtime on `normalizations/labelings/assignments/sentences/users` and
-  debounce-reloads on any change, instead of requiring a manual Refresh.
-  **This is unit-tested and code-verified but not live-verified** (never
-  confirmed two simultaneous browser sessions actually push without a
-  manual reload) — worth doing once there's a live multi-user session to test with.
-- `supabase_schema.sql` publishes those 5 tables to `supabase_realtime`.
+- Next/Previous waits for save success before navigation through `src/lib/saveBeforeNavigation.js`.
+- Normalization and reliability save each item immediately; progress does not wait for task completion.
+- Admin Progress subscribes to Supabase Realtime through `src/lib/progressRealtime.js`.
+- Published tables include `normalizations`, `labelings`, `assignments`, `sentences`, and `users`.
+- Manual Refresh remains available.
 
-### 4. Deployment (commits through `b5ead59`)
-- `vercel.json`, `.vercelignore`, `.env.example`, `vite.config.js` env pinning.
-- Pushed to `Kamigumi/tahimik-annotator` (the user's own repo, not the
-  original) because the user doesn't own the original repo and Vercel needs
-  push access. Imported into Vercel, env vars set, live and confirmed working
-  (admin login succeeded against real Supabase on first try).
+## Admin Progress and Reliability fixes
 
-### 5. Production bugs found via `/systematic-debugging`, after data started flowing (commits `5033d28` → `77f1cf8`)
-These all trace back to one root cause: **the live Supabase database predates
-the current `supabase_schema.sql`**, so `create table if not exists` (which
-never retroactively fixes an existing table) left it missing things the file
-declares. Found and fixed three layers of this:
+Commit `235ce8f` fixed admin views that were also affected by Supabase's 1,000-row cap.
 
-1. **Missing columns**: `users.email` didn't exist on the live table →
-   profile saves silently failed. Then `sentences.original_index` didn't
-   exist → CSV import failed outright with "Could not find the
-   'original_index' column." Fixed comprehensively: `supabase_schema.sql` now
-   has `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` guards for **every column
-   of every table**, not just the two that had already been hit, plus a
-   `NOTIFY pgrst, 'reload schema'` to force PostgREST to pick it up
-   immediately. (commits `5033d28`, `e3be23f`)
+- `src/lib/adminDataLoaders.js` paginates all large Progress and alpha inputs.
+- Progress now uses all 24,000 assignments, not the first 1,000.
+- Correct denominators are 5,000 normalization, 3,000 reliability, and 8,000 overall per annotator.
+- The Reliability alpha page loads all 3,000 reliability sentences and all saved labelings.
+- It shows `Saved Ratings` separately from `Comparable Sentences`.
 
-2. **Orphaned `users` rows corrupting distribution**: 4 rows existed with
-   `role` set (1 admin, 3 annotator) but `email: null`, all inserted by
-   something other than a real login (same creation microsecond — a bulk
-   insert, not 4 separate signups). The annotator-selection logic only
-   checked `role`/`status`, so these phantom rows were being treated as real
-   distribution targets, corrupting the 5,000/3,000 split. Fixed by
-   requiring a real `email` (only ever set by an actual login) before a row
-   counts as a real annotator — consolidated three separately-duplicated
-   copies of this check into one shared, tested function,
-   `src/lib/annotatorFilters.js`. (commit `8d10190`)
+At the last production verification there were 9 saved reliability ratings across 9 different sentences. Therefore there were 0 comparable sentences with at least 2 raters. Alpha showing insufficient ratings was mathematically correct, not a loading failure. As annotators work through independently shuffled queues, alpha becomes computable only when their completed sentence sets overlap.
 
-3. **`createAssignments()` race condition**: it does a non-atomic
-   `DELETE all → INSERT all` against `assignments`, triggered from 3
-   uncoordinated places (after each CSV import, and every Dataset-tab load).
-   Concurrent triggers raced and threw `duplicate key value violates unique
-   constraint "assignments_..._key"`. Fixed with an in-flight-promise guard
-   so concurrent callers share one run instead of racing. Also fixed:
-   `AssignTab.jsx`'s `loadDataset()` was letting that error abort the whole
-   function before it ever ran the actual sentence-listing query — so the
-   Dataset tab showed 0 rows even though the 15,000/3,000 sentences were
-   completely fine the whole time. The error was also rendered in the green
-   "success" box by mistake (a shared `message` state with no error/success
-   distinction). Both fixed. (commit `8d10190`)
+Krippendorff alpha implementation: `src/lib/krippendorff.ts`.
 
-4. **FK cascade behavior also predated the schema file**: same root cause,
-   one layer deeper. `assignments_user_id_fkey` blocked deleting a `users`
-   row that still had assignment rows pointing at it (`ON DELETE NO ACTION`
-   instead of the `CASCADE` the schema file declares — Postgres has no
-   "alter constraint" to change just the delete action). Fixed by dropping
-   and recreating all 8 foreign keys across the 4 tables by their default
-   auto-generated names, so live behavior always matches what's declared.
-   (commit `77f1cf8`)
+- Uses the 9 current labels.
+- Known formula vector produces approximately `0.111`.
+- All-zero/no-variation labels are reported as alpha undefined, not alpha 1.
+- `src/lib/krippendorffAlpha.js` is old unused code and should not be substituted for the active implementation.
 
-## To-Do — do this first
+## Dataset sheet fixes
 
-**PENDING, not yet confirmed done by the user as of this writing.** Two SQL
-blocks need to run in the Supabase SQL Editor, in this order:
+- The Dataset page shows 20 rows per page and uses exact database counts.
+- Normalization displays all 15,000 rows; Reliability displays the 3,000-row subset.
+- It shows saved annotation IDs and timestamps where available.
+- Annotator headers no longer repeat `Annotator 1` twice. If the account name matches the generated title, the email is used as the subtitle. See `src/lib/datasetPresentation.js`.
 
-1. Re-run the **entire** `supabase_schema.sql` (idempotent, safe to run
-   anytime) — picks up the FK cascade fix from item 4 above.
-2. Then run this cleanup (assignments table only had ~1,000 stale/corrupted
-   rows at the time this was written — safe to wipe, it's fully regenerable,
-   no real annotator answers live there; `normalizations`/`labelings` are
-   untouched):
-   ```sql
-   delete from public.assignments;
+## Normalization rules dialog
 
-   delete from public.users
-   where email is null
-     and id in (
-       '18db9a7f-13f2-48de-a056-088bb3244bb3',
-       '599d80b7-b130-4083-aab6-75c9bb721e4b',
-       '11989632-0d95-4d6f-88ad-587080b651a3',
-       'ece6c67a-2c17-4858-ab5a-f6248e77617b'
-     );
-   ```
+Commit `6504cee` changed the expanded rules guide:
 
-**After that**, trigger a fresh distribution (load the admin Dataset tab, or
-re-run an import — `ensureAssignments()` will notice the mismatch and rebuild)
-and verify: **24,000 total assignment rows** = 15,000 normalization (5,000 per
-annotator, disjoint) + 9,000 labeling (3,000 reliability sentences × 3
-annotators). All 4 real accounts already exist (confirmed via the Supabase
-table editor) — admin, annotator1, annotator2, annotator3, all with real
-`@tahimik.com` emails.
+- The guide surface is fully opaque: `#ffffff` in light mode and `#0f172a` in dark mode.
+- The backdrop remains dimmed and blurred.
+- Pressing Escape closes the guide.
+- The existing close button still works.
+- Keyboard helper: `src/lib/dialogKeyboard.js`.
 
-## Known-safe-as-is (verified, don't second-guess these)
+## Verification
 
-- Local/demo fallback mode (no Supabase configured) works standalone —
-  useful for quick demos without touching production data.
-- Import CSVs (comma-delimited only in the UI, though the underlying function
-  takes a `delimiter` option) skip blank rows and report which were skipped.
-- Export tools: normalization CSV is `annotator_id/email/name, sentence_id,
-  noisy_text, normalized_text, status, saved_at`; reliability CSV is
-  long-format (one row per annotator-per-sentence, 9 label columns) — the
-  user explicitly chose to keep this long format rather than a wide/pivoted
-  one.
-- Krippendorff's α formula (`src/lib/krippendorff.ts`) was verified by
-  extracting it and running it in Node against a known test vector
-  (D=9,E=3,F=6,G=4 → α≈0.111) and the "all-zero → undefined, not α=1" edge
-  case — both correct.
-- `src/lib/krippendorffAlpha.js` is dead code (a different, wrong formula,
-  never imported anywhere) — safe to delete if doing cleanup, not urgent.
-- Node test suite: `node --test tests/*.test.mjs` — 17 tests, all passing as
-  of the last commit. Run this after any change to `src/lib/*`.
+Current verification results at commit `6504cee`:
 
-## Reference: full commit list on `myrepo/main`
+- `node --test tests/*.test.mjs`: 29/29 passing.
+- `npm run build`: passing.
+- `npm run lint`: exits successfully with existing warnings.
+- Live site returned HTTP 200 and served the bundle produced by `6504cee`.
 
+Run before every deployment:
+
+```powershell
+node --test tests/*.test.mjs
+npm run build
+npm run lint
+git diff --check
 ```
+
+Known lint warnings are currently in `supabase.js`, `ImportTab.jsx`, `AssignTab.jsx`, `ReliabilityLabelingTask.jsx`, and `NormalizationTask.jsx`. Do not claim lint is warning-free; it exits zero with warnings.
+
+## Deployment workflow
+
+```powershell
+git status --short
+git add <only intended files>
+git commit -m "Concise description"
+git push myrepo main
+```
+
+Vercel deploys `myrepo/main`. Confirm the live HTML serves the new hashed JS/CSS assets after pushing.
+
+## Recent commits
+
+```text
+6504cee Make rules guide opaque and Escape-dismissible
+235ce8f Fix admin progress and reliability pagination
+8c048bd Fix Supabase assignment rebuild and pagination
+f24f150 Add handoff documentation for continuing work in another tool
 77f1cf8 Repair FK cascade behavior that predates this schema file
 8d10190 Fix corrupted task distribution: require real email for annotator accounts
 e3be23f Extend column-repair migration to every table, not just users
 5033d28 Repair users table missing columns from partial schema application
 b5ead59 Wire up Supabase backend, realtime progress, and deploy config
-21fd82d docs: plan realtime annotation progress
-70f4a1e docs: define realtime progress behavior
-3a28716 initial commit
 ```
+
+## Suggested first steps for the next agent
+
+1. Read this file and `git log --oneline -10`.
+2. Confirm `git status --short` before editing.
+3. Read the relevant component and shared library before changing behavior.
+4. Add a failing regression test before each bug fix.
+5. Verify against real Supabase data when the change concerns counts, assignments, saves, RLS, or Realtime.
+6. Never infer a runtime pass from rendering or static code alone.
