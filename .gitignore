@@ -26,6 +26,9 @@ dist-ssr
 # Large source data files (imported at runtime, not part of the app)
 Data Collected*.csv
 *.csv
+# ...except small reference sheets checked in as the source for a generator
+# script (see scripts/buildCommonWords.mjs).
+!Common words.csv
 
 # Local Supabase env (set these in Vercel instead)
 .env.local

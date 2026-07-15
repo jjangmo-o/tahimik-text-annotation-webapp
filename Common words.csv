@@ -1,0 +1,124 @@
+﻿Noisy,Normalized,,Normalize?,Main Label/s to Mark 1,,Rule / Notes
+"n, nah",na,,YES,"ABBR, ORTHO",,n = shortcut for na (ABBR); nah = spelling/informal variant of na (ORTHO). Label based on exact token.
+s,sa,,YES,ABBR,,s is a one-letter shortcut for sa.
+"q, qoh, qo",ko,,YES,ABBR,,q/qoh/qo are textspeak shortcuts for ko.
+"d, di, hnd",hindi,,YES; 'hindi' itself = NO,ABBR,,"d/hnd are shortcuts for hindi. If the original token is already hindi, do not label it as noise."
+"aq, aqo, ak, aqoh",ako,,YES,ABBR,,aq/aqo/ak/aqoh are textspeak shortcuts for ako.
+p,pa,,YES,ABBR,,p is a one-letter shortcut for pa.
+lng,lang,,YES,ABBR,,lng is a vowel-dropping shortcut for lang.
+nmn,naman,,YES,ABBR,,nmn is a vowel-dropping shortcut for naman.
+"yan, yn",iyan,,YES,ORTHO,,yan is an informal demonstrative spelling; normalize to iyan by team convention.
+"pro, piro",pero,,YES,"ABBR, ORTHO",,pro is shortcut-like; piro is an informal/phonetic spelling. Label based on exact token.
+my,may,,YES,ORTHO,,"my is intended as Filipino may, so treat as spelling/orthographic variation, not English code-switching."
+k,ka,,YES,ABBR,,k is a one-letter shortcut for ka.
+"nyo, nio",niyo,,YES,ORTHO,,nyo/nio are informal spellings of niyo.
+"tlg, tlga, talga",talaga,,YES,"ABBR, ORTHO",,tlg/tlga are common vowel-dropping shortcuts (ABBR); talga is missing-letter spelling (ORTHO).
+"kc, kac, ksi",kasi,,YES,"ABBR, ORTHO",,kc is a shortcut; kac/ksi are informal spellings/shortcuts for kasi. Label based on exact token.
+kng,kung,,YES,ABBR,,kng is a vowel-dropping shortcut for kung.
+"nya, nia",niya,,YES,ORTHO,,nya/nia are informal spellings of niya.
+"sya, xia, sha",siya,,YES,ORTHO,,sya/xia/sha are informal or phonetic spellings of siya.
+c,si,,YES,ABBR,,c is a one-letter/letter-homophone shortcut for si.
+nla,nila,,YES,ABBR,,nla is a vowel-dropping shortcut for nila.
+sna,sana,,YES,ABBR,,sna is a vowel-dropping shortcut for sana.
+n,ni,,YES,ABBR,,n is a one-letter shortcut for ni.
+dn,din,,YES,ABBR,,dn is a vowel-dropping shortcut for din.
+kya,kaya,,YES,ABBR,,kya is a vowel-dropping shortcut for kaya.
+"pag, pg",kapag,,YES,ABBR,,"pag/pg are shortened forms for kapag in this guide. If pag has a different meaning in context, mark NEEDS_REVIEW."
+"cla, sla, sia",sila,,YES,"ABBR, ORTHO",,cla/sla are shortcut-like forms; sia is informal spelling. Normalize to sila when context is clear.
+pra,para,,YES,ABBR,,pra is a vowel-dropping shortcut for para.
+wla,wala,,YES,ABBR,,wla is a vowel-dropping shortcut for wala.
+"grbe, grbi, grabi",grabe,,YES,"ABBR, ORTHO",,grbe is a vowel-dropping shortcut; grbi/grabi are spelling variants of grabe.
+"e, ehh",eh,,YES,"ORTHO, ELONG",,"e is informal spelling of eh (ORTHO); ehh has repeated h, so ELONG. Label based on exact token."
+rn,rin,,YES,ABBR,,rn is a vowel-dropping shortcut for rin in this Filipino list. Do not confuse with English rn = right now unless context says so.
+lng,lang,,YES,ABBR,,lng is a vowel-dropping shortcut for lang.
+"dpt, dpat, dapt",dapat,,YES,"ABBR, ORTHO",,dpt/dpat are shortcuts; dapt is a typo-like variant. Normalize to dapat.
+"lht, lhat, laht",lahat,,YES,"ABBR, ORTHO",,lht/lhat are shortcuts; laht is typo-like letter order/spelling variation. Normalize to lahat.
+"yun, yon, yn",iyon,,YES,"ORTHO, ABBR",,yun/yon are informal demonstrative spellings; yn is a shortcut. Normalize to iyon by team convention.
+"pla, pal",pala,,YES,"ABBR, ORTHO",,pla/pal are shortened or informal variants of pala. Label based on exact token.
+"dun, don, dn",doon,,YES,"ORTHO, ABBR",,"dun/don are informal spellings of doon (ORTHO). dn may mean din or doon depending on context, so review if unclear."
+ky,kay,,YES,ABBR,,ky is a vowel-dropping shortcut for kay.
+"d2, dto",dito,,YES,ABBR,,d2 is a letter-number shortcut; dto is a shortened/vowel-dropping form of dito.
+"wlang, walng",walang,,YES,"ABBR, ORTHO",,wlang/walng are missing-vowel or missing-letter forms of walang.
+an,ano,,YES,ORTHO,,an is a missing-ending informal spelling of ano.
+"gus2, gsto, usto",gusto,,YES,"ABBR, ORTHO",,gus2 is number substitution; gsto is vowel-dropping shortcut; usto is informal spelling. Normalize to gusto.
+nmn,naman,,YES,ABBR,,nmn is a vowel-dropping shortcut for naman.
+"ngayn, ngaun",ngayon,,YES,"ABBR, ORTHO",,ngayn/ngaun are shortened/informal spellings of ngayon.
+ms,mas,,YES,ABBR,,ms is a vowel-dropping shortcut for mas.
+"dhil, dahl",dahil,,YES,"ABBR, ORTHO",,dhil is vowel-dropping; dahl is typo-like spelling. Normalize to dahil.
+"pano, pno",paano,,YES,"ORTHO, ABBR",,pano is informal spelling of paano; pno is shortcut/vowel-dropping.
+nalang,na lang,,YES,ORTHO,,nalang is a word-boundary issue; normalize to na lang.
+"pwd, pwde, pwed",pwede,,YES,"ABBR, ORTHO",,pwd is a shortcut; pwde/pwed are informal spellings of pwede.
+"sau, sayu",sayo,,YES,ORTHO,,sau/sayu are informal spellings of sayo.
+"i2, to, heto",ito,,YES,"ABBR, ORTHO",,i2 is letter-number shortcut; to/heto are informal demonstrative forms normalized to ito by team convention.
+nsa,nasa,,YES,ABBR,,nsa is a vowel-dropping shortcut for nasa.
+dw,daw,,YES,ABBR,,dw is a vowel-dropping shortcut for daw.
+kmi,kami,,YES,ABBR,,kmi is a vowel-dropping shortcut for kami.
+nmin,namin,,YES,ABBR,,nmin is a vowel-dropping shortcut for namin.
+"nio, niu, niyu, niue",niyo,,YES,ORTHO,,nio/niu/niyu/niue are informal spellings of niyo.
+mn,man,,YES,ABBR,,mn is a vowel-dropping shortcut for man.
+"kso, kasu",kaso,,YES,"ABBR, ORTHO",,kso is shortcut-like; kasu is informal spelling of kaso.
+"tyo, tau, tayu",tayo,,YES,"ABBR, ORTHO",,tyo is shortened; tau/tayu are phonetic/informal spellings. Normalize to tayo.
+"skin, sakn",sa akin,,YES,ORTHO,,skin/sakn are informal contracted spellings; normalize to sa akin.
+"gnda, gnd",ganda,,YES,ABBR,,gnda/gnd are vowel-dropping shortcuts for ganda.
+"yaw, ayw",ayaw,,YES,"ABBR, ORTHO",,ayw is a shortcut; yaw is missing initial a/informal spelling. Normalize to ayaw.
+"cno, sinu, sno",sino,,YES,"ABBR, ORTHO",,cno/sno are shortcut-like; sinu is informal spelling. Normalize to sino.
+agd,agad,,YES,ABBR,,agd is a vowel-dropping shortcut for agad.
+pti,pati,,YES,ABBR,,pti is a vowel-dropping shortcut for pati.
+kaw,ikaw,,YES,ORTHO,,kaw is informal/missing-initial spelling of ikaw.
+"mron, miron",meron,,YES,ORTHO,,mron/miron are spelling variants of meron.
+mona,muna,,YES,ORTHO,,mona is a typo/spelling variation of muna.
+kta,kita,,YES,ABBR,,kta is a vowel-dropping shortcut for kita.
+"bgo, bagu",bago,,YES,"ABBR, ORTHO",,bgo is shortcut-like; bagu is informal/phonetic spelling. Normalize to bago.
+"sn, san",saan,,YES,"ABBR, ORTHO",,sn is a shortcut; san is informal spelling of saan.
+"knila, kanil",kanila,,YES,"ABBR, ORTHO",,knila is a vowel-dropping shortcut; kanil is missing-ending spelling. Normalize to kanila.
+"nto, neto",nito,,YES,"ABBR, ORTHO",,nto is shortened; neto is informal demonstrative spelling. Normalize to nito.
+"inyu, inue",inyo,,YES,ORTHO,,inyu/inue are informal spellings of inyo.
+tloy,tuloy,,YES,ABBR,,tloy is a vowel-dropping shortcut for tuloy.
+minsn,minsan,,YES,ABBR,,minsn is a vowel-dropping shortcut for minsan.
+knina,kanina,,YES,ABBR,,knina is a vowel-dropping shortcut for kanina.
+hbang,habang,,YES,ABBR,,hbang is a vowel-dropping shortcut for habang.
+pagud,pagod,,YES,ORTHO,,pagud is an informal/phonetic spelling of pagod.
+srap,sarap,,YES,ABBR,,srap is a vowel-dropping shortcut for sarap.
+"gal8, glit",galit,,YES,"ABBR, ORTHO",,gal8 is number substitution; glit is vowel-dropping shortcut. Normalize to galit.
+"bkas, bokas",bukas,,YES,"ABBR, ORTHO",,bkas is a shortcut; bokas is informal/phonetic spelling. Normalize to bukas.
+"saka, atsaka, tsaka",at saka,,YES,ORTHO,,"atsaka/tsaka/saka are conjunction variants normalized to at saka. If saka means 'later/then' in context, mark NEEDS_REVIEW."
+mhirap,mahirap,,YES,ABBR,,mhirap is a vowel-dropping shortcut for mahirap.
+ata,yata,,YES,ORTHO,,ata is a spelling/orthographic variant normalized to yata by team convention.
+"mlaki, mlki",malaki,,YES,ABBR,,mlaki/mlki are vowel-dropping shortcuts for malaki.
+msaya,masaya,,YES,ABBR,,msaya is a vowel-dropping shortcut for masaya.
+"dyan, dian",diyan,,YES,ORTHO,,dyan/dian are informal spellings of diyan.
+plagi,palagi,,YES,ABBR,,plagi is a vowel-dropping shortcut for palagi.
+nyan,niyan,,YES,ORTHO,,nyan is informal spelling of niyan.
+"mlaki, mlki",mula,,YES,ORTHO,,
+rw,raw,,YES,ABBR,,rw is a vowel-dropping shortcut for raw.
+"nung, nong",noong,,YES,ORTHO,,nung/nong are informal spellings normalized to noong by team convention.
+gano,gaano,,YES,ORTHO,,gano is informal spelling of gaano.
+"bwat, bawt",bawat,,YES,"ABBR, ORTHO",,bwat is vowel-dropping; bawt is typo-like spelling. Normalize to bawat.
+"at8n, tin",atin,,YES,ABBR,,at8n is number substitution; tin is shortened/missing-letter form. Normalize to atin.
+khapon,kahapon,,YES,ABBR,,khapon is a vowel-dropping shortcut for kahapon.
+mdalas,madalas,,YES,ABBR,,mdalas is a vowel-dropping shortcut for madalas.
+gus2ng,gustong,,YES,ABBR,,gus2ng uses number substitution and shortcut spelling; normalize to gustong.
+"yan, yn",iyan,,YES,"ORTHO, ABBR",,yan is informal demonstrative spelling; yn is a shortcut. Normalize to iyan.
+mbilis,mabilis,,YES,ABBR,,mbilis is a vowel-dropping shortcut for mabilis.
+"kelan, kilan",kailan,,YES,ORTHO,,kelan/kilan are informal spellings of kailan.
+"mliit, malit",maliit,,YES,"ABBR, ORTHO",,mliit is vowel-dropping; malit is missing-letter spelling. Normalize to maliit.
+bwal,bawal,,YES,ABBR,,bwal is a vowel-dropping shortcut for bawal.
+"mmya, mamya, mmaya",mamaya,,YES,"ABBR, ORTHO",,mmya/mmaya are shortened forms; mamya is missing-letter spelling. Normalize to mamaya.
+mdali,madali,,YES,ABBR,,mdali is a vowel-dropping shortcut for madali.
+mgkano,magkano,,YES,ABBR,,mgkano is a vowel-dropping shortcut for magkano.
+knino,kanino,,YES,ABBR,,knino is a vowel-dropping shortcut for kanino.
+lmang,lamang,,YES,ABBR,,lmang is a vowel-dropping shortcut for lamang.
+mlinis,malinis,,YES,ABBR,,mlinis is a vowel-dropping shortcut for malinis.
+"ayun, aun",ayon,,YES,ORTHO,,ayun/aun are informal spellings normalized to ayon by team convention.
+pwede,puwede,,YES,ORTHO,,pwede is normalized to puwede by team canonical spelling convention.
+stin,satin,,YES,"ABBR, ORTHO",,stin is a shortened/informal spelling of satin.
+meron,mayroon,,YES,ORTHO,,meron is normalized to mayroon by team canonical spelling convention.
+ngnit,ngunit,,YES,ABBR,,ngnit is a vowel-dropping shortcut for ngunit.
+mhaba,mahaba,,YES,ABBR,,mhaba is a vowel-dropping shortcut for mahaba.
+upng,upang,,YES,ABBR,,upng is a vowel-dropping shortcut for upang.
+mtigas,matigas,,YES,ABBR,,mtigas is a vowel-dropping shortcut for matigas.
+kna,kina,,YES,ABBR,,kna is a vowel-dropping shortcut for kina.
+"ukol, tngkol",tungkol,,YES,"ABBR, ORTHO",,
+anuman,ano man,,YES,ORTHO,,
+spagkat,sapagkat,,YES,ABBR,,spagkat is a missing-initial/vowel shortcut for sapagkat.
+anumang,ano mang,,YES,ORTHO,,"Word-boundary normalization: anumang -> ano mang. Note: anumang can be valid in Filipino, so keep this only if it matches your team's canonical rule."

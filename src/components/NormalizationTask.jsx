@@ -1,7 +1,9 @@
 ﻿import React, { useCallback, useEffect, useRef, useState } from "react";
 import { normalizationRules } from "../data/rules";
+import { commonWords } from "../data/commonWords";
 import {
   AlertCircle,
+  ArrowRight,
   CheckCircle,
   ChevronLeft,
   ChevronRight,
@@ -199,6 +201,7 @@ export default function NormalizationTask({ user, userProfile }) {
   const [pasteWarning, setPasteWarning] = useState("");
   const [lastSaveError, setLastSaveError] = useState("");
   const [showRulesGuide, setShowRulesGuide] = useState(false);
+  const [sidebarView, setSidebarView] = useState("rules"); // "rules" | "words"
   const [showUnansweredOnly, setShowUnansweredOnly] = useState(false);
   const [pinnedSentenceId, setPinnedSentenceId] = useState("");
   const [answeredInUnansweredIds, setAnsweredInUnansweredIds] = useState(
@@ -873,69 +876,104 @@ export default function NormalizationTask({ user, userProfile }) {
             paddingBottom: "12px",
           }}
         >
-          <h3>Normalization Rules</h3>
+          <div className="sidebar-tab-switcher">
+            <button
+              type="button"
+              className={`sidebar-tab-btn ${sidebarView === "rules" ? "active" : ""}`}
+              onClick={() => setSidebarView("rules")}
+            >
+              Rules
+            </button>
+            <button
+              type="button"
+              className={`sidebar-tab-btn ${sidebarView === "words" ? "active" : ""}`}
+              onClick={() => setSidebarView("words")}
+            >
+              Common Words
+            </button>
+          </div>
           <button
             type="button"
             className="btn btn-secondary"
             onClick={() => setShowRulesGuide(true)}
             style={{ padding: "7px 10px", fontSize: "0.82rem" }}
-            title="Open expanded normalization rules"
+            title={
+              sidebarView === "words"
+                ? "Open expanded common words reference"
+                : "Open expanded normalization rules"
+            }
           >
             <PanelRightOpen size={15} /> Expand
           </button>
         </div>
-        {normalizationRules.map((rule, idx) => (
-          <div
-            key={idx}
-            style={{
-              marginBottom: "16px",
-              paddingBottom: "16px",
-              borderBottom: "1px solid rgba(255,255,255,0.05)",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "flex-start",
-                marginBottom: "8px",
-              }}
-            >
-              <strong>{rule.id}</strong>
-              {getActionBadge(rule.action)}
-            </div>
-            <div
-              style={{
-                fontSize: "0.9rem",
-                color: "var(--text-primary)",
-                marginBottom: "4px",
-              }}
-            >
-              <strong>{rule.name}</strong>
-            </div>
-            <div
-              style={{
-                fontSize: "0.85rem",
-                color: "var(--text-secondary)",
-                marginBottom: "4px",
-              }}
-            >
-              <em>When to apply:</em> {rule.condition}
-            </div>
-            <div style={{ fontSize: "0.85rem", color: "var(--warning)" }}>
-              <em>Exception:</em> {rule.exception}
-            </div>
-          </div>
-        ))}
+        {sidebarView === "rules"
+          ? normalizationRules.map((rule, idx) => (
+              <div
+                key={idx}
+                style={{
+                  marginBottom: "16px",
+                  paddingBottom: "16px",
+                  borderBottom: "1px solid rgba(255,255,255,0.05)",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "flex-start",
+                    marginBottom: "8px",
+                  }}
+                >
+                  <strong>{rule.id}</strong>
+                  {getActionBadge(rule.action)}
+                </div>
+                <div
+                  style={{
+                    fontSize: "0.9rem",
+                    color: "var(--text-primary)",
+                    marginBottom: "4px",
+                  }}
+                >
+                  <strong>{rule.name}</strong>
+                </div>
+                <div
+                  style={{
+                    fontSize: "0.85rem",
+                    color: "var(--text-secondary)",
+                    marginBottom: "4px",
+                  }}
+                >
+                  <em>When to apply:</em> {rule.condition}
+                </div>
+                <div style={{ fontSize: "0.85rem", color: "var(--warning)" }}>
+                  <em>Exception:</em> {rule.exception}
+                </div>
+              </div>
+            ))
+          : commonWords.map((word, idx) => (
+              <div className="common-word-row" key={idx}>
+                <span className="common-word-noisy">{word.noisy}</span>
+                <span className="common-word-arrow">
+                  <ArrowRight size={13} />
+                </span>
+                <span className="common-word-normalized">{word.normalized}</span>
+              </div>
+            ))}
       </div>
       {showRulesGuide && (
         <div className="rules-overlay-backdrop" role="dialog" aria-modal="true">
           <div className="rules-overlay-card">
             <div className="rules-overlay-header">
               <div>
-                <h2 className="text-gradient">Normalization Rules Guide</h2>
+                <h2 className="text-gradient">
+                  {sidebarView === "words"
+                    ? "Common Words Reference"
+                    : "Normalization Rules Guide"}
+                </h2>
                 <p style={{ color: "var(--text-secondary)", marginTop: "4px" }}>
-                  Expanded normalize/preserve guidance and examples.
+                  {sidebarView === "words"
+                    ? "Noisy tokens, their normalized form, the noise label(s) they map to, and the rule behind each one."
+                    : "Expanded normalize/preserve guidance and examples."}
                 </p>
               </div>
               <button
@@ -948,30 +986,57 @@ export default function NormalizationTask({ user, userProfile }) {
                 <X size={16} />
               </button>
             </div>
-            <table className="rules-table">
-              <thead>
-                <tr>
-                  <th>Normalize / standardize when...</th>
-                  <th>Preserve when...</th>
-                  <th>Before</th>
-                  <th>After</th>
-                </tr>
-              </thead>
-              <tbody>
-                {NORMALIZATION_GUIDE_ROWS.map((row, index) => (
-                  <tr key={index}>
-                    <td>{row.normalize}</td>
-                    <td>{row.preserve}</td>
-                    <td>
-                      <span className="rule-example">{row.before}</span>
-                    </td>
-                    <td>
-                      <span className="rule-example">{row.after}</span>
-                    </td>
+            {sidebarView === "words" ? (
+              <table className="rules-table">
+                <thead>
+                  <tr>
+                    <th>Noisy</th>
+                    <th>Normalized</th>
+                    <th>Label(s)</th>
+                    <th>Rule / notes</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {commonWords.map((word, index) => (
+                    <tr key={index}>
+                      <td>
+                        <span className="rule-example">{word.noisy}</span>
+                      </td>
+                      <td>
+                        <span className="rule-example">{word.normalized}</span>
+                      </td>
+                      <td>{word.labels || "—"}</td>
+                      <td>{word.notes || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <table className="rules-table">
+                <thead>
+                  <tr>
+                    <th>Normalize / standardize when...</th>
+                    <th>Preserve when...</th>
+                    <th>Before</th>
+                    <th>After</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {NORMALIZATION_GUIDE_ROWS.map((row, index) => (
+                    <tr key={index}>
+                      <td>{row.normalize}</td>
+                      <td>{row.preserve}</td>
+                      <td>
+                        <span className="rule-example">{row.before}</span>
+                      </td>
+                      <td>
+                        <span className="rule-example">{row.after}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
         </div>
       )}
