@@ -3,6 +3,7 @@ import { RefreshCw, Search, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { createAssignments, deleteAllData } from "../../lib/supabaseData";
 import { LABEL_COLUMNS } from "../../lib/supabaseSchema";
+import { isAssignmentAnnotator } from "../../lib/annotatorFilters";
 
 const PAGE_SIZE = 20;
 
@@ -59,20 +60,13 @@ function getAnnotatorOrder(user) {
   return match ? Number(match[1] || match[2]) : 99;
 }
 
-function isActiveAnnotatorLike(user) {
-  if (!user?.id || user.role === "admin") return false;
-  if (user.status && user.status !== "active") return false;
-  const marker = `${user.name || ""} ${user.email || ""}`.toLowerCase();
-  return user.role === "annotator" || user.role === "authenticated" || marker.includes("annotator");
-}
+const isActiveAnnotatorLike = isAssignmentAnnotator;
 
 function isDatasetAnnotator(user, entryUserIds) {
-  if (!user?.id) return false;
-  if (entryUserIds.has(user.id)) return true;
-  if (user.role === "admin") return false;
-  if (user.status && user.status !== "active") return false;
-  const marker = `${user.name || ""} ${user.email || ""}`.toLowerCase();
-  return user.role === "annotator" || user.role === "authenticated" || marker.includes("annotator");
+  // A user who actually has saved answers still gets a column even without
+  // an email, so real submitted work is never hidden.
+  if (user?.id && entryUserIds.has(user.id)) return true;
+  return isAssignmentAnnotator(user);
 }
 
 function buildAnnotatorColumns(users, entries) {
@@ -124,6 +118,7 @@ export default function AssignTab() {
   const [counts, setCounts] = useState({ normalization: 0, reliability: 0 });
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("success");
   const [deleting, setDeleting] = useState(false);
   const [activeTab, setActiveTab] = useState("normalization");
   const [page, setPage] = useState(0);
@@ -180,8 +175,19 @@ export default function AssignTab() {
     setLoading(true);
     setMessage("");
 
+    // ensureAssignments() is best-effort background repair, not a
+    // precondition for showing the sentences that already exist. If it
+    // fails (e.g. a concurrent run raced it), surface the error but still
+    // load and display the dataset below instead of leaving the page blank.
     try {
       await ensureAssignments();
+    } catch (syncErr) {
+      console.error("Assignment sync failed:", syncErr);
+      setMessage(syncErr?.message || "Assignment sync failed; retry with Refresh.");
+      setMessageType("error");
+    }
+
+    try {
       const cleanSearch = sanitizeSearch(searchQuery);
       const from = page * PAGE_SIZE;
       const to = from + PAGE_SIZE - 1;
@@ -311,6 +317,7 @@ export default function AssignTab() {
     } catch (err) {
       console.error(err);
       setMessage(err?.message || "Failed to load dataset view.");
+      setMessageType("error");
     }
 
     setLoading(false);
@@ -328,12 +335,14 @@ export default function AssignTab() {
     try {
       await deleteAllData();
       setMessage("All data deleted successfully.");
+      setMessageType("success");
       setNormalizationData([]);
       setReliabilityData([]);
       setCounts({ normalization: 0, reliability: 0 });
     } catch (err) {
       console.error(err);
       setMessage(err?.message || "Failed to delete data.");
+      setMessageType("error");
     }
     setDeleting(false);
   };
@@ -392,7 +401,10 @@ export default function AssignTab() {
       </div>
 
       {message && (
-        <div className="admin-success-msg" style={{ marginBottom: "16px" }}>
+        <div
+          className={messageType === "error" ? "admin-error-msg" : "admin-success-msg"}
+          style={{ marginBottom: "16px" }}
+        >
           {message}
         </div>
       )}

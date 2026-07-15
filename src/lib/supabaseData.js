@@ -2,19 +2,15 @@ import { supabase, isSupabaseConfiguredFlag } from './supabase';
 import { LABEL_COLUMNS } from './supabaseSchema';
 import { buildAssignmentPlan } from './assignmentPlan';
 import { demoSentenceIds, shouldRemoveDemoSeeds } from './importPlanning';
+import { isAssignmentAnnotator } from './annotatorFilters';
+
+export { isAssignmentAnnotator };
 
 function assertSupabaseOk(response, action) {
   if (response?.error) {
     throw new Error(`${action}: ${response.error.message}`);
   }
   return response;
-}
-
-function isAssignmentAnnotator(user) {
-  if (!user?.id || user.role === 'admin') return false;
-  if (user.status && user.status !== 'active') return false;
-  const marker = [user.name, user.email].filter(Boolean).join(' ').toLowerCase();
-  return user.role === 'annotator' || user.role === 'authenticated' || marker.includes('annotator');
 }
 
 function getAnnotatorSliceIndex(userProfile) {
@@ -177,7 +173,25 @@ export async function loadExistingLabeling(userId) {
   return response.data || [];
 }
 
-export async function createAssignments() {
+// createAssignments does a non-atomic delete-all-then-insert-all against the
+// assignments table. It's triggered from several uncoordinated places
+// (after each CSV import, and every time the admin Dataset tab loads), so
+// without this guard, two calls landing close together can race: one call's
+// delete can run against a table the other has already repopulated,
+// producing a "duplicate key value violates unique constraint" error and
+// leaving assignments in a half-written state. Concurrent callers now share
+// the one in-flight run instead of starting their own.
+let createAssignmentsInFlight = null;
+
+export function createAssignments() {
+  if (createAssignmentsInFlight) return createAssignmentsInFlight;
+  createAssignmentsInFlight = runCreateAssignments().finally(() => {
+    createAssignmentsInFlight = null;
+  });
+  return createAssignmentsInFlight;
+}
+
+async function runCreateAssignments() {
   const { data: annotators, error: annotatorError } = await supabase
     .from('users')
     .select('id, name, email, role, status')
