@@ -98,6 +98,40 @@ alter table public.events add column if not exists type text;
 alter table public.events add column if not exists value jsonb;
 alter table public.events add column if not exists ts timestamptz default now();
 
+-- Same "live DB predates this file" problem, one layer deeper: a foreign
+-- key created before this file specified ON DELETE behavior keeps whatever
+-- behavior it was created with (Postgres has no "alter constraint" to
+-- change just the delete action). Drop and recreate each by its default
+-- auto-generated name (<table>_<column>_fkey) so they always match what's
+-- declared above, regardless of how the live table originated.
+alter table public.assignments drop constraint if exists assignments_sentence_id_fkey;
+alter table public.assignments add constraint assignments_sentence_id_fkey
+  foreign key (sentence_id) references public.sentences(id) on delete cascade;
+alter table public.assignments drop constraint if exists assignments_user_id_fkey;
+alter table public.assignments add constraint assignments_user_id_fkey
+  foreign key (user_id) references public.users(id) on delete cascade;
+
+alter table public.normalizations drop constraint if exists normalizations_sentence_id_fkey;
+alter table public.normalizations add constraint normalizations_sentence_id_fkey
+  foreign key (sentence_id) references public.sentences(id) on delete cascade;
+alter table public.normalizations drop constraint if exists normalizations_user_id_fkey;
+alter table public.normalizations add constraint normalizations_user_id_fkey
+  foreign key (user_id) references public.users(id) on delete cascade;
+
+alter table public.labelings drop constraint if exists labelings_sentence_id_fkey;
+alter table public.labelings add constraint labelings_sentence_id_fkey
+  foreign key (sentence_id) references public.sentences(id) on delete cascade;
+alter table public.labelings drop constraint if exists labelings_user_id_fkey;
+alter table public.labelings add constraint labelings_user_id_fkey
+  foreign key (user_id) references public.users(id) on delete cascade;
+
+alter table public.events drop constraint if exists events_user_id_fkey;
+alter table public.events add constraint events_user_id_fkey
+  foreign key (user_id) references public.users(id) on delete set null;
+alter table public.events drop constraint if exists events_sentence_id_fkey;
+alter table public.events add constraint events_sentence_id_fkey
+  foreign key (sentence_id) references public.sentences(id) on delete set null;
+
 -- PostgREST caches the schema at startup; force it to pick up the columns
 -- above immediately instead of waiting for the next auto-refresh.
 notify pgrst, 'reload schema';
