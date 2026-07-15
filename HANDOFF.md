@@ -10,7 +10,7 @@ The application is live and connected to Supabase.
 - Deployment repository: `https://github.com/Kamigumi/tahimik-annotator`
 - Deployment branch: `main`
 - Supabase project ID: `ivugeauyzgtyusxvpweh`
-- Current deployed commit: `7be174a`
+- Current deployed commit: `65bb017`
 - Push remote: `myrepo`
 - Do not push to `origin`; it points to the original repository the user does not own.
 
@@ -156,39 +156,70 @@ Commit `6504cee` changed the expanded rules guide:
 - The existing close button still works.
 - Keyboard helper: `src/lib/dialogKeyboard.js`.
 
-## Normalization sidebar: Common Words reference
+## Common Words reference (shared by both task screens)
 
-Commit `7be174a` added a second reference source alongside the existing
-Normalization Rules list, both in the fixed-size sidebar and its expanded
-overlay:
-
-- `Rules` / `Common Words` toggle sits above the sidebar list (`sidebarView`
-  state in `NormalizationTask.jsx`); switching swaps the panel's content, the
-  panel itself stays the same size.
-- Collapsed sidebar view for Common Words shows only noisy -> normalized
-  (`.common-word-row` in `src/index.css`).
-- The `Expand` button reuses the existing rules-guide dialog; when
-  `sidebarView === "words"` it shows a 4-column table (Noisy / Normalized /
-  Label(s) / Rule-notes) instead of the normalization guide table.
-- Data source: `src/data/commonWords.js`, generated from `Common words.csv`
+- `src/data/commonWords.js`, generated from `Common words.csv`
   (admin-provided reference sheet, 123 entries, tracked in git as an
   exception to the `*.csv` gitignore rule) via `scripts/buildCommonWords.mjs`.
   Re-run that script if the source sheet changes; do not hand-edit
   `commonWords.js`.
+- `src/components/CommonWordsReference.jsx` is the single shared component
+  used by both `NormalizationTask.jsx` and `ReliabilityLabelingTask.jsx` —
+  do not re-duplicate this per screen. Takes an `expanded` prop: `false`
+  renders the compact 2-column sidebar table (Noisy Text / Suggested
+  Normalized Form), `true` renders the 4-column overlay table (adds
+  Label(s) / Rule-notes).
+- Has its own search box in both states (`src/lib/commonWordsSearch.js`,
+  matches noisy/normalized/labels/notes, case-insensitive). Each rendered
+  instance keeps its own independent search text — opening the expanded
+  overlay does not inherit whatever was typed in the compact sidebar.
+- Reached via a `Rules`/`Labels` <-> `Common Words` toggle above the sidebar
+  list on both screens (`sidebar-tab-switcher`/`sidebar-tab-btn` in
+  `src/index.css`) plus the existing `Expand` button/overlay pattern — same
+  fixed-size panel, content swaps in place.
+
+## Reliability Labeling: expand + label examples
+
+`ReliabilityLabelingTask.jsx` got the same toggle/expand pattern
+Normalization already had:
+
+- Contracted Label Dictionary view is unchanged (id/name/definition cards).
+- Expanded view (new) adds before/after examples per label. Sourced from
+  `src/data/labelExamples.js`, which maps each of the 9 reliability labels
+  to its related `normalizationRules` entries and reuses their existing
+  `exampleBefore`/`exampleAfter` text rather than inventing new examples —
+  single source of truth. 16 example blocks total across the 9 labels.
+- Same `Common Words` tab as Normalization (shared component, see above).
+
+## Known-fixed contrast bug: `.rule-example` had no explicit color
+
+While verifying the above in dark mode, found `.rule-example` (the
+monospace "before"/"after" example chips) had never had its own `color` —
+it silently inherited from `body`, and `body`'s computed color turned out
+to sometimes resolve incorrectly in dark mode (confirmed via computed
+styles, reproducible on fresh page load, not just a runtime theme toggle).
+This affected the *pre-existing* Normalization Rules Guide table too, not
+just the new label-example blocks — a real latent bug, not something this
+session introduced. Fixed by giving `.rule-example` its own explicit
+`color: var(--text-primary)` so it never depends on inheritance. If body's
+color anomaly resurfaces elsewhere, don't rely on inherited text color
+anywhere in this app — always set it explicitly on the element in question.
 
 ## Verification
 
-Current verification results at commit `7be174a`:
+Current verification results at commit `65bb017`:
 
-- `node --test tests/*.test.mjs`: 29/29 passing.
+- `node --test tests/*.test.mjs`: 38/38 passing.
 - `npm run build`: passing.
-- `npm run lint`: exits successfully with existing warnings.
-- Common Words toggle verified live in a local dev session against real
-  Supabase (not just demo mode): compact sidebar view, expanded overlay
-  (all 123 rows, correct 4 columns), toggling back to Rules, Escape-close,
-  and light/dark theme contrast all checked directly in the browser.
-- Not yet re-confirmed on the live Vercel URL after this push — do that
-  first if continuing from here.
+- `npm run lint`: exits successfully with existing warnings (no new ones).
+- Verified live in a local dev session against real Supabase (not demo
+  mode): both toggles (Normalization's Rules/Common Words, Reliability's
+  Labels/Common Words) in compact and expanded states, search filtering
+  correctly in both states on both screens, label examples (16 blocks,
+  correct content), Escape-close, and the contrast fix confirmed in both
+  light and dark themes via computed styles.
+- Confirmed live on Vercel afterward — see commit hash above matches what
+  `Current deployed commit` at the top of this file says once updated.
 
 Run before every deployment:
 
@@ -215,6 +246,7 @@ Vercel deploys `myrepo/main`. Confirm the live HTML serves the new hashed JS/CSS
 ## Recent commits
 
 ```text
+65bb017 Add expand/search to Reliability labels, share Common Words everywhere
 7be174a Add Common Words reference alongside Normalization Rules in the sidebar
 6504cee Make rules guide opaque and Escape-dismissible
 235ce8f Fix admin progress and reliability pagination
