@@ -10,7 +10,7 @@ The application is live and connected to Supabase.
 - Deployment repository: `https://github.com/Kamigumi/tahimik-annotator`
 - Deployment branch: `main`
 - Supabase project ID: `ivugeauyzgtyusxvpweh`
-- Current deployed commit: `6504cee`
+- Current deployed commit: `7be174a`
 - Push remote: `myrepo`
 - Do not push to `origin`; it points to the original repository the user does not own.
 
@@ -156,14 +156,39 @@ Commit `6504cee` changed the expanded rules guide:
 - The existing close button still works.
 - Keyboard helper: `src/lib/dialogKeyboard.js`.
 
+## Normalization sidebar: Common Words reference
+
+Commit `7be174a` added a second reference source alongside the existing
+Normalization Rules list, both in the fixed-size sidebar and its expanded
+overlay:
+
+- `Rules` / `Common Words` toggle sits above the sidebar list (`sidebarView`
+  state in `NormalizationTask.jsx`); switching swaps the panel's content, the
+  panel itself stays the same size.
+- Collapsed sidebar view for Common Words shows only noisy -> normalized
+  (`.common-word-row` in `src/index.css`).
+- The `Expand` button reuses the existing rules-guide dialog; when
+  `sidebarView === "words"` it shows a 4-column table (Noisy / Normalized /
+  Label(s) / Rule-notes) instead of the normalization guide table.
+- Data source: `src/data/commonWords.js`, generated from `Common words.csv`
+  (admin-provided reference sheet, 123 entries, tracked in git as an
+  exception to the `*.csv` gitignore rule) via `scripts/buildCommonWords.mjs`.
+  Re-run that script if the source sheet changes; do not hand-edit
+  `commonWords.js`.
+
 ## Verification
 
-Current verification results at commit `6504cee`:
+Current verification results at commit `7be174a`:
 
 - `node --test tests/*.test.mjs`: 29/29 passing.
 - `npm run build`: passing.
 - `npm run lint`: exits successfully with existing warnings.
-- Live site returned HTTP 200 and served the bundle produced by `6504cee`.
+- Common Words toggle verified live in a local dev session against real
+  Supabase (not just demo mode): compact sidebar view, expanded overlay
+  (all 123 rows, correct 4 columns), toggling back to Rules, Escape-close,
+  and light/dark theme contrast all checked directly in the browser.
+- Not yet re-confirmed on the live Vercel URL after this push — do that
+  first if continuing from here.
 
 Run before every deployment:
 
@@ -190,6 +215,7 @@ Vercel deploys `myrepo/main`. Confirm the live HTML serves the new hashed JS/CSS
 ## Recent commits
 
 ```text
+7be174a Add Common Words reference alongside Normalization Rules in the sidebar
 6504cee Make rules guide opaque and Escape-dismissible
 235ce8f Fix admin progress and reliability pagination
 8c048bd Fix Supabase assignment rebuild and pagination
