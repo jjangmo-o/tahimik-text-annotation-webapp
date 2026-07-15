@@ -2,12 +2,14 @@
 import { labelDictionary } from "../data/rules";
 import { getLabelExamples } from "../data/labelExamples";
 import CommonWordsReference from "./CommonWordsReference";
+import UnansweredPicker from "./UnansweredPicker";
 import {
   ChevronLeft,
   ChevronRight,
   CheckCircle,
   Clock,
   AlertCircle,
+  ListChecks,
   PanelRightOpen,
   X,
 } from "lucide-react";
@@ -47,18 +49,8 @@ function SaveStatusBadge({ status }) {
   return null;
 }
 
-// Fisher-Yates shuffle (returns new array)
-function shuffleArray(arr) {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
 export default function ReliabilityLabelingTask({ user, userProfile }) {
-  const [sentences, setSentences] = useState([]); // shuffled order
+  const [sentences, setSentences] = useState([]); // same order for every annotator
   const [annotations, setAnnotations] = useState({});
   const [currentIndex, setCurrentIndex] = useState(0);
   const [labels, setLabels] = useState({});
@@ -67,6 +59,7 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
   const [saveStatus, setSaveStatus] = useState("saved");
   const [lastSaveError, setLastSaveError] = useState("");
   const [showUnansweredOnly, setShowUnansweredOnly] = useState(false);
+  const [showUnansweredPicker, setShowUnansweredPicker] = useState(false);
   const [sidebarView, setSidebarView] = useState("labels"); // "labels" | "words"
   const [showExpandedGuide, setShowExpandedGuide] = useState(false);
   const latestSaveRef = React.useRef(Promise.resolve({ saved: true }));
@@ -88,31 +81,14 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
       setLoading(true);
       setLoadError("");
       try {
-        const rawSentences = await getSentencesForAnnotator(
+        // Same order for every annotator (original_index, from
+        // getSentencesForAnnotator) rather than a per-annotator shuffle, so
+        // completed sentence sets overlap as annotators progress instead of
+        // only converging once everyone finishes their own random order.
+        const ordered = await getSentencesForAnnotator(
           userProfile,
           "reliability",
         );
-
-        let shuffledIds = userProfile?.reliabilityShuffleOrder;
-        if (!shuffledIds || shuffledIds.length !== rawSentences.length) {
-          const shuffled = shuffleArray(rawSentences.map((s) => s.id));
-          shuffledIds = shuffled;
-          await upsertUserProfile({
-            id: user.uid,
-            email: user.email,
-            name: user.displayName,
-            photoURL: user.photoURL,
-            role: userProfile?.role || "annotator",
-            reliabilityShuffleOrder: shuffledIds,
-          });
-        }
-
-        const idToSentence = Object.fromEntries(
-          rawSentences.map((s) => [s.id, s]),
-        );
-        const ordered = shuffledIds
-          .map((id) => idToSentence[id])
-          .filter(Boolean);
         const existing = await loadExistingLabeling(user.uid);
         const annMap = Object.fromEntries(
           existing.map((entry) => [entry.sentence_id, entry]),
@@ -132,7 +108,7 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
     };
 
     loadData();
-  }, [user.uid, userProfile?.reliabilityShuffleOrder, progressKey]);
+  }, [user.uid, progressKey]);
 
   
   const isReliabilityAnswered = (sentenceId) => {
@@ -140,9 +116,10 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
     return Boolean(entry);
   };
 
-  const visibleSentences = showUnansweredOnly
-    ? sentences.filter((sentence) => !isReliabilityAnswered(sentence.id))
-    : sentences;
+  const unansweredSentences = sentences.filter(
+    (sentence) => !isReliabilityAnswered(sentence.id),
+  );
+  const visibleSentences = showUnansweredOnly ? unansweredSentences : sentences;
   const visibleIndex = Math.min(currentIndex, Math.max(visibleSentences.length - 1, 0));
   const currentSentence = visibleSentences[visibleIndex];
     useEffect(() => {
@@ -247,6 +224,16 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
     });
   };
 
+  const handleJumpToSentence = async (sentenceId) => {
+    await saveBeforeNavigation(() => latestSaveRef.current, () => {
+      const index = visibleSentences.findIndex((sentence) => sentence.id === sentenceId);
+      const target = Math.max(0, index);
+      setCurrentIndex(target);
+      if (progressKey && !showUnansweredOnly) window.localStorage.setItem(progressKey, String(target));
+    });
+    setShowUnansweredPicker(false);
+  };
+
   useEffect(() => {
     if (showUnansweredOnly) {
       setCurrentIndex(0);
@@ -347,6 +334,15 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
                 />
                 Unanswered only
               </label>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setShowUnansweredPicker(true)}
+                style={{ padding: "7px 12px", fontSize: "0.85rem" }}
+                title="Browse unanswered sentences by ID or preview"
+              >
+                <ListChecks size={15} /> Browse Unanswered ({unansweredSentences.length.toLocaleString()})
+              </button>
               <SaveStatusBadge status={saveStatus} />
               {lastSaveError && (
                 <span className="save-badge error"><AlertCircle size={13} /> {lastSaveError}</span>
@@ -644,6 +640,12 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
           </div>
         </div>
       )}
+      <UnansweredPicker
+        open={showUnansweredPicker}
+        onClose={() => setShowUnansweredPicker(false)}
+        sentences={unansweredSentences}
+        onSelect={handleJumpToSentence}
+      />
     </div>
   );
 }

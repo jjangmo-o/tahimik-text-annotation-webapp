@@ -68,8 +68,8 @@ export const normalizationRules = [
     action: 'KEEP',
     condition: 'If there is a separate casing error after the protected item.',
     exception: 'Starting item is a valid acronym/initialism, username, hashtag, URL, emoji, emoticon, code-like text, or stylized proper name.',
-    exampleBefore: `😭 sakit naman\n@juan kaw ba yan\niPhone gamit ko\nOMG ang lala`,
-    exampleAfter: `😭 sakit naman\n@juan ikaw ba yan\niPhone gamit ko\nOMG ang lala`
+    exampleBefore: `😭 sakit naman\n@ANON kaw ba yan\niPhone gamit ko\nOMG ang lala`,
+    exampleAfter: `😭 sakit naman\n@ANON ikaw ba yan\niPhone gamit ko\nOMG ang lala`
   },
   {
     id: 'N-CAPS-03',

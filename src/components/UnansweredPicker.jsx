@@ -1,0 +1,97 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { Search, X } from "lucide-react";
+import { isEscapeKey } from "../lib/dialogKeyboard";
+import { filterUnansweredSentences } from "../lib/unansweredSearch";
+
+const MAX_RENDERED_ROWS = 300;
+
+// Shared by NormalizationTask and ReliabilityLabelingTask: a searchable
+// list of the caller's unanswered sentences (id + noisy-text preview) that
+// jumps straight to whichever one is clicked, instead of only being able to
+// step through them one at a time via Previous/Next.
+export default function UnansweredPicker({ open, onClose, sentences, onSelect }) {
+  const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    if (!open) return undefined;
+    setQuery("");
+    const handleKeyDown = (event) => {
+      if (isEscapeKey(event)) onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, onClose]);
+
+  const filtered = useMemo(
+    () => filterUnansweredSentences(sentences, query),
+    [sentences, query],
+  );
+
+  const visible = filtered.slice(0, MAX_RENDERED_ROWS);
+  const truncated = filtered.length > visible.length;
+
+  if (!open) return null;
+
+  return (
+    <div className="rules-overlay-backdrop" role="dialog" aria-modal="true">
+      <div className="rules-overlay-card">
+        <div className="rules-overlay-header">
+          <div>
+            <h2 className="text-gradient">Unanswered Sentences</h2>
+            <p style={{ color: "var(--text-secondary)", marginTop: "4px" }}>
+              {(sentences || []).length.toLocaleString()} left. Click one to jump straight to it.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={onClose}
+            style={{ padding: "8px 10px" }}
+            aria-label="Close unanswered sentence list"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="panel-search">
+          <Search size={14} />
+          <input
+            type="text"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search by sentence ID or text..."
+            aria-label="Search unanswered sentences"
+          />
+        </div>
+
+        {visible.length === 0 ? (
+          <div className="panel-empty">
+            {(sentences || []).length === 0 ? "Nothing left unanswered." : "No matches."}
+          </div>
+        ) : (
+          <div className="unanswered-picker-list">
+            {visible.map((sentence) => (
+              <button
+                type="button"
+                key={sentence.id}
+                className="unanswered-picker-row"
+                onClick={() => onSelect(sentence.id)}
+              >
+                <span className="unanswered-picker-id">{sentence.id}</span>
+                <span className="unanswered-picker-preview">
+                  {sentence.noisy_text || sentence.text || ""}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+        {truncated && (
+          <div className="panel-hint">
+            Showing the first {MAX_RENDERED_ROWS.toLocaleString()} of{" "}
+            {filtered.length.toLocaleString()} — search to narrow it down.
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

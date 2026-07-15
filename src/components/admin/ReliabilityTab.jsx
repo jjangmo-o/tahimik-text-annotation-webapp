@@ -6,6 +6,7 @@ import {
   loadReliabilitySourceData,
   summarizeReliabilityCoverage,
 } from "../../lib/adminDataLoaders";
+import { buildAlphaCodingMatrixRows } from "../../lib/alphaExport";
 
 const THRESHOLD = 0.8;
 
@@ -98,11 +99,6 @@ export default function ReliabilityTab() {
     [sentences],
   );
 
-  const userMap = useMemo(
-    () => new Map(users.map((user) => [user.id, user])),
-    [users],
-  );
-
   const fullDisagreements = useMemo(() => {
     const bySentence = new Map();
     labelings.forEach((entry) => {
@@ -125,20 +121,13 @@ export default function ReliabilityTab() {
 
   const exportCodingMatrix = () => {
     const header = ["sentence_id", "rater", "label", "value"];
-    const rows = [header];
-    labelings.forEach((entry) => {
-      const user = userMap.get(entry.user_id);
-      const rater = user?.name || user?.email || entry.user_id;
-      const needsReview = Boolean(entry.needs_review || entry.labels?.NEEDS_REVIEW);
-      MAIN_KALPHA_LABELS.forEach((label) => {
-        rows.push([
-          entry.sentence_id,
-          rater,
-          label,
-          needsReview ? "" : normalizeBinary(entry.labels?.[label]),
-        ]);
-      });
-    });
+    const dataRows = buildAlphaCodingMatrixRows(labelings, users).map((row) => [
+      row.sentence_id,
+      row.rater,
+      row.label,
+      row.value,
+    ]);
+    const rows = [header, ...dataRows];
 
     const csv = rows.map((row) => row.map(csvEscape).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });

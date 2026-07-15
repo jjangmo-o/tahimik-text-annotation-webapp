@@ -281,7 +281,7 @@ body::before {
   color: white;
 }
 
-.common-words-search {
+.panel-search {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -292,17 +292,17 @@ body::before {
   margin-bottom: 12px;
 }
 
-:root[data-theme="dark"] .common-words-search {
+:root[data-theme="dark"] .panel-search {
   background: rgba(15, 23, 42, 0.48);
   border-color: rgba(255, 255, 255, 0.08);
 }
 
-.common-words-search svg {
+.panel-search svg {
   color: var(--text-secondary);
   flex-shrink: 0;
 }
 
-.common-words-search input {
+.panel-search input {
   border: 0;
   background: transparent;
   outline: none;
@@ -311,7 +311,7 @@ body::before {
   width: 100%;
 }
 
-.common-words-search input::placeholder {
+.panel-search input::placeholder {
   color: var(--text-secondary);
 }
 
@@ -348,11 +348,67 @@ body::before {
   font-weight: 600;
 }
 
-.common-words-empty {
+.panel-empty {
   padding: 16px 4px;
   color: var(--text-secondary);
   font-size: 0.85rem;
   text-align: center;
+}
+
+.panel-hint {
+  padding: 8px 4px 4px;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.unanswered-picker-list {
+  max-height: 55vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.unanswered-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.unanswered-picker-row:hover {
+  background: rgba(15, 23, 42, 0.04);
+  border-color: var(--panel-border);
+}
+
+:root[data-theme="dark"] .unanswered-picker-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.unanswered-picker-id {
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 0.8rem;
+  color: var(--accent-primary);
+  flex-shrink: 0;
+  min-width: 120px;
+}
+
+.unanswered-picker-preview {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .label-example {

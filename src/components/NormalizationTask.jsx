@@ -1,6 +1,7 @@
 ﻿import React, { useCallback, useEffect, useRef, useState } from "react";
 import { normalizationRules } from "../data/rules";
 import CommonWordsReference from "./CommonWordsReference";
+import UnansweredPicker from "./UnansweredPicker";
 import {
   AlertCircle,
   CheckCircle,
@@ -8,6 +9,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   Clock,
+  ListChecks,
   PanelRightOpen,
   Save,
   ShieldAlert,
@@ -85,9 +87,9 @@ const NORMALIZATION_GUIDE_ROWS = [
     preserve:
       "Starting item is a valid acronym, username, hashtag, URL, emoji, emoticon, code-like text, or stylized proper name.",
     before:
-      "😭 sakit naman\n@juan kaw ba yan\niPhone gamit ko\nOMG ang lala",
+      "😭 sakit naman\n@ANON kaw ba yan\niPhone gamit ko\nOMG ang lala",
     after:
-      "😭 sakit naman\n@juan ikaw ba yan\niPhone gamit ko\nOMG ang lala",
+      "😭 sakit naman\n@ANON ikaw ba yan\niPhone gamit ko\nOMG ang lala",
   },
   {
     normalize: "Not applicable.",
@@ -202,6 +204,7 @@ export default function NormalizationTask({ user, userProfile }) {
   const [showRulesGuide, setShowRulesGuide] = useState(false);
   const [sidebarView, setSidebarView] = useState("rules"); // "rules" | "words"
   const [showUnansweredOnly, setShowUnansweredOnly] = useState(false);
+  const [showUnansweredPicker, setShowUnansweredPicker] = useState(false);
   const [pinnedSentenceId, setPinnedSentenceId] = useState("");
   const [answeredInUnansweredIds, setAnsweredInUnansweredIds] = useState(
     () => new Set(),
@@ -470,6 +473,14 @@ export default function NormalizationTask({ user, userProfile }) {
     pinnedSentenceId,
     answeredInSessionIds: answeredInUnansweredIds,
   });
+  const unansweredSentences = buildNormalizationVisibleSentences({
+    sentences,
+    annotations,
+    draftValues,
+    showUnansweredOnly: true,
+    pinnedSentenceId: "",
+    answeredInSessionIds: answeredInUnansweredIds,
+  });
   const indexedSentence =
     visibleSentences[
       Math.min(currentIndex, Math.max(visibleSentences.length - 1, 0))
@@ -522,6 +533,13 @@ export default function NormalizationTask({ user, userProfile }) {
   const handleUseOriginalAsDraft = () => {
     const source = currentSentence?.noisy_text || currentSentence?.text || "";
     handleChange(source);
+  };
+
+  const handleJumpToSentence = async (sentenceId) => {
+    await flushCurrentDraft();
+    setPinnedSentenceId("");
+    setSelectedSentenceId(sentenceId);
+    setShowUnansweredPicker(false);
   };
 
   const handleUnansweredToggle = async (checked) => {
@@ -704,6 +722,15 @@ export default function NormalizationTask({ user, userProfile }) {
                 />
                 Unanswered only
               </label>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setShowUnansweredPicker(true)}
+                style={{ padding: "7px 12px", fontSize: "0.85rem" }}
+                title="Browse unanswered sentences by ID or preview"
+              >
+                <ListChecks size={15} /> Browse Unanswered ({unansweredSentences.length.toLocaleString()})
+              </button>
               <SaveStatusBadge status={saveStatus} />
               <button
                 className="btn btn-secondary"
@@ -1008,6 +1035,12 @@ export default function NormalizationTask({ user, userProfile }) {
           </div>
         </div>
       )}
+      <UnansweredPicker
+        open={showUnansweredPicker}
+        onClose={() => setShowUnansweredPicker(false)}
+        sentences={unansweredSentences}
+        onSelect={handleJumpToSentence}
+      />
     </div>
   );
 }

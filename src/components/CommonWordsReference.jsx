@@ -14,7 +14,7 @@ export default function CommonWordsReference({ expanded = false }) {
 
   return (
     <div>
-      <div className="common-words-search">
+      <div className="panel-search">
         <Search size={14} />
         <input
           type="text"
@@ -26,7 +26,7 @@ export default function CommonWordsReference({ expanded = false }) {
       </div>
 
       {filtered.length === 0 ? (
-        <div className="common-words-empty">No matching words.</div>
+        <div className="panel-empty">No matching words.</div>
       ) : expanded ? (
         <table className="rules-table">
           <thead>

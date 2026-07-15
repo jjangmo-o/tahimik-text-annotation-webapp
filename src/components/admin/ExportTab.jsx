@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { Download } from "lucide-react";
 import { supabase } from "../../lib/supabase";
+import { loadReliabilitySourceData } from "../../lib/adminDataLoaders";
+import { buildAlphaCodingMatrixRows } from "../../lib/alphaExport";
 
 function toCsv(rows, cols) {
   const escape = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
@@ -81,45 +83,10 @@ export default function ExportTab() {
     setLoading((l) => ({ ...l, reliability: true }));
     setError("");
     try {
-      const { data: annotators } = await supabase
-        .from("users")
-        .select("*")
-        .eq("role", "annotator");
-      const { data: labelings } = await supabase.from("labelings").select("*");
-
-      const flatRows = (labelings || []).map((entry) => ({
-        annotator_id: entry.user_id,
-        annotator_email:
-          annotators?.find((ann) => ann.id === entry.user_id)?.email || "",
-        sentence_id: entry.sentence_id,
-        ABBR: entry.labels?.ABBR ?? "",
-        ELONG: entry.labels?.ELONG ?? "",
-        CAPS: entry.labels?.CAPS ?? "",
-        PUNC: entry.labels?.PUNC ?? "",
-        ORTHO: entry.labels?.ORTHO ?? "",
-        EMOJI: entry.labels?.EMOJI ?? "",
-        CS: entry.labels?.CS ?? "",
-        MORPH: entry.labels?.MORPH ?? "",
-        SLANG: entry.labels?.SLANG ?? "",
-        saved_at: entry.submitted_at || "",
-      }));
-
-      const cols = [
-        "annotator_id",
-        "annotator_email",
-        "sentence_id",
-        "ABBR",
-        "ELONG",
-        "CAPS",
-        "PUNC",
-        "ORTHO",
-        "EMOJI",
-        "CS",
-        "MORPH",
-        "SLANG",
-        "saved_at",
-      ];
-      downloadCsv(toCsv(flatRows, cols), "tahimik_reliability_annotations.csv");
+      const { labelings, users } = await loadReliabilitySourceData(supabase);
+      const rows = buildAlphaCodingMatrixRows(labelings, users);
+      const cols = ["sentence_id", "rater", "label", "value"];
+      downloadCsv(toCsv(rows, cols), "tahimik_reliability_annotations.csv");
     } catch (err) {
       setError("Export failed: " + err.message);
     }
@@ -187,21 +154,14 @@ export default function ExportTab() {
               marginBottom: "16px",
             }}
           >
-            One row per annotator per sentence. Each noise label (0/1) is its
-            own column - ready for Krippendorff's alpha.
+            One row per sentence, rater, and label - grouped by sentence_id so
+            all 3 annotators' answers for the same sentence sit together.
           </p>
           <div className="admin-export-columns">
-            <span className="admin-col-badge">annotator_id</span>
             <span className="admin-col-badge">sentence_id</span>
-            <span className="admin-col-badge accent">ABBR</span>
-            <span className="admin-col-badge accent">ELONG</span>
-            <span className="admin-col-badge accent">CAPS</span>
-            <span className="admin-col-badge accent">PUNC</span>
-            <span className="admin-col-badge accent">ORTHO</span>
-            <span className="admin-col-badge accent">EMOJI</span>
-            <span className="admin-col-badge accent">CS</span>
-            <span className="admin-col-badge accent">MORPH</span>
-            <span className="admin-col-badge accent">SLANG</span>
+            <span className="admin-col-badge">rater</span>
+            <span className="admin-col-badge accent">label</span>
+            <span className="admin-col-badge accent">value</span>
           </div>
           <button
             className="btn btn-primary"
@@ -242,10 +202,11 @@ export default function ExportTab() {
 import krippendorff
 
 df = pd.read_csv('tahimik_reliability_annotations.csv')
-labels = ['ABBR', 'ELONG', 'CAPS', 'PUNC', 'ORTHO', 'EMOJI', 'CS', 'MORPH', 'SLANG']
+# long format: sentence_id, rater, label, value (value is blank when the
+# rater marked NEEDS_REVIEW for that sentence - drop those rows per label)
 
-for label in labels:
-    pivot = df.pivot(index='sentence_id', columns='annotator_email', values=label)
+for label, group in df.groupby('label'):
+    pivot = group.pivot(index='sentence_id', columns='rater', values='value')
     alpha = krippendorff.alpha(pivot.values.T, level_of_measurement='nominal')
     print(f"{label}: alpha = {alpha:.4f}")`}
         </pre>
