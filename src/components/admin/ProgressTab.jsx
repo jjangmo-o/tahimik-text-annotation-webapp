@@ -1,139 +1,214 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertCircle, Clock3, RefreshCw, ShieldAlert, Users } from "lucide-react";
+import { supabase } from "../../lib/supabase";
 import {
-  collection, query, where, getDocs
-} from 'firebase/firestore';
-import { db } from '../../firebase/config';
-import { RefreshCw } from 'lucide-react';
+  buildAnnotatorProgressRows,
+  formatDateTime,
+  formatDuration,
+  summarizeProgressRows,
+} from "../../lib/adminProgress";
+import { subscribeToProgressChanges } from "../../lib/progressRealtime";
+
+function ProgressMeter({ count, total, percent }) {
+  return (
+    <div className="progress-meter">
+      <div className="progress-meter-label">
+        <span>{count.toLocaleString()} / {total.toLocaleString()}</span>
+        <strong>{percent}%</strong>
+      </div>
+      <div className="progress-bar-track">
+        <div className="progress-bar-fill" style={{ width: `${percent}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function SignalList({ signals }) {
+  if (!signals?.length) return <span className="progress-signal ok">No signals</span>;
+  return (
+    <div className="progress-signal-list">
+      {signals.map((signal) => (
+        <span
+          key={signal}
+          className={`progress-signal ${signal === "No saved activity yet" ? "neutral" : "warn"}`}
+        >
+          {signal}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 export default function ProgressTab() {
-  const [data, setData] = useState([]);
-  const [sentenceCounts, setSentenceCounts] = useState({ A: 0, B: 0, C: 0, reliability: 0 });
+  const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const loadProgress = async () => {
-    setLoading(true);
+  const loadProgress = useCallback(async ({ preserveRows = false } = {}) => {
+    if (!preserveRows) setLoading(true);
+    setError("");
+
     try {
-      // Load all annotators
-      const annotatorsSnap = await getDocs(
-        query(collection(db, 'users'), where('role', '==', 'annotator'))
+      const [annotatorsResponse, sentencesResponse, assignmentsResponse, normalizationsResponse, labelingsResponse] =
+        await Promise.all([
+          supabase
+            .from("users")
+            .select("id, name, email, photo_url, role, status, created_at")
+            .order("name"),
+          supabase.from("sentences").select("id, in_reliability, noisy_text"),
+          supabase.from("assignments").select("sentence_id, user_id, task"),
+          supabase.from("normalizations").select("sentence_id, user_id, normalized_text, submitted_at"),
+          supabase.from("labelings").select("sentence_id, user_id, labels, submitted_at"),
+        ]);
+
+      const responses = [annotatorsResponse, sentencesResponse, assignmentsResponse, normalizationsResponse, labelingsResponse];
+      const failed = responses.find((response) => response.error);
+      if (failed) throw failed.error;
+
+      const baseAnnotators = (annotatorsResponse.data || []).filter(
+        (user) => user.role !== "admin" && (!user.status || user.status === "active"),
       );
-      const annotators = annotatorsSnap.docs.map(d => ({ uid: d.id, ...d.data() }));
+      const annotatorMap = new Map(baseAnnotators.map((user) => [user.id, user]));
+      [...(normalizationsResponse.data || []), ...(labelingsResponse.data || [])].forEach((entry) => {
+        if (entry.user_id && !annotatorMap.has(entry.user_id)) {
+          annotatorMap.set(entry.user_id, {
+            id: entry.user_id,
+            name: entry.user_id,
+            email: entry.user_id,
+            role: "annotator",
+            status: "active",
+          });
+        }
+      });
 
-      // Load sentence counts per batch
-      const batchCounts = { A: 0, B: 0, C: 0 };
-      for (const b of ['A', 'B', 'C']) {
-        const snap = await getDocs(
-          query(collection(db, 'sentences'), where('batch', '==', b))
-        );
-        batchCounts[b] = snap.size;
-      }
-      const relSnap = await getDocs(
-        query(collection(db, 'sentences'), where('isReliability', '==', true))
+      setRows(
+        buildAnnotatorProgressRows({
+          annotators: Array.from(annotatorMap.values()),
+          assignments: assignmentsResponse.data || [],
+          normalizations: normalizationsResponse.data || [],
+          labelings: labelingsResponse.data || [],
+          sentences: sentencesResponse.data || [],
+        }),
       );
-      setSentenceCounts({ ...batchCounts, reliability: relSnap.size });
-
-      // Load annotation counts per annotator
-      const rows = await Promise.all(annotators.map(async (annotator) => {
-        const normSnap = await getDocs(
-          collection(db, 'normalization', annotator.uid, 'annotations')
-        );
-        const relAnnotSnap = await getDocs(
-          collection(db, 'reliability', annotator.uid, 'annotations')
-        );
-        return {
-          ...annotator,
-          normCount: normSnap.size,
-          relCount: relAnnotSnap.size,
-        };
-      }));
-
-      setData(rows);
     } catch (err) {
       console.error(err);
+      setError(err?.message || "Failed to load progress dashboard.");
+      if (!preserveRows) setRows([]);
     }
+
     setLoading(false);
-  };
+  }, []);
 
-  useEffect(() => { loadProgress(); }, []);
+  useEffect(() => {
+    loadProgress();
+    return subscribeToProgressChanges(
+      supabase,
+      () => loadProgress({ preserveRows: true }),
+    );
+  }, [loadProgress]);
 
-  const pct = (count, total) => total > 0 ? Math.round((count / total) * 100) : 0;
+  const summary = useMemo(() => summarizeProgressRows(rows), [rows]);
 
   return (
-    <div className="admin-tab-content">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
+    <div className="admin-tab-content admin-progress-page">
+      <div className="admin-page-header">
         <div>
           <h2 className="admin-tab-title text-gradient">Progress Dashboard</h2>
-          <p className="admin-tab-desc">Live annotation progress per annotator.</p>
+          <p className="admin-tab-desc">
+            Live annotation progress per annotator, including task completion, time logs, and review signals.
+          </p>
         </div>
-        <button className="btn btn-secondary" onClick={loadProgress} disabled={loading}>
+        <button className="btn btn-secondary" onClick={() => loadProgress()} disabled={loading}>
           <RefreshCw size={14} /> Refresh
         </button>
       </div>
 
+      {error && (
+        <div className="admin-error-msg progress-message">
+          <AlertCircle size={16} /> {error}
+        </div>
+      )}
+
+      <div className="admin-progress-summary">
+        <div className="admin-card progress-summary-card">
+          <Users size={18} />
+          <span>Annotators</span>
+          <strong>{summary.annotators.toLocaleString()}</strong>
+        </div>
+        <div className="admin-card progress-summary-card wide">
+          <Clock3 size={18} />
+          <span>Overall completion</span>
+          <ProgressMeter count={summary.overallCount} total={summary.overallTotal} percent={summary.overallPct} />
+        </div>
+        <div className="admin-card progress-summary-card">
+          <ShieldAlert size={18} />
+          <span>Review signals</span>
+          <strong>{summary.signals.toLocaleString()}</strong>
+        </div>
+        <div className="admin-card progress-summary-card">
+          <Clock3 size={18} />
+          <span>Latest activity</span>
+          <strong className="progress-date-value">{formatDateTime(summary.latestActivity)}</strong>
+        </div>
+      </div>
+
+      <div className="admin-card progress-guidance-card">
+        <h3>Review Signals</h3>
+        <p>
+          Flags are advisory only: rapid submissions, repeated reliability patterns, all-zero reliability labels,
+          and normalized text that exactly matches the source should be checked by a human reviewer.
+        </p>
+      </div>
+
       {loading ? (
-        <div className="admin-loading"><span className="spinner-sm" /> Loading…</div>
-      ) : data.length === 0 ? (
-        <div className="admin-empty"><p>No annotators found.</p></div>
+        <div className="admin-loading">
+          <span className="spinner-sm" /> Loading progress...
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="admin-empty progress-empty">
+          <p>No annotator progress found yet.</p>
+        </div>
       ) : (
-        <div className="admin-progress-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Annotator</th>
-                <th>Batch</th>
-                <th>Normalization</th>
-                <th>Reliability</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.map(row => {
-                const normTotal = sentenceCounts[row.normalizationBatch] || 0;
-                const relTotal = sentenceCounts.reliability;
-                return (
-                  <tr key={row.uid}>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        {row.photoURL && <img src={row.photoURL} alt="" className="admin-avatar" />}
-                        <div>
-                          <div style={{ fontWeight: '500' }}>{row.name}</div>
-                          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{row.email}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      {row.normalizationBatch
-                        ? <span className="admin-batch-badge">Batch {row.normalizationBatch}</span>
-                        : <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Not assigned</span>}
-                    </td>
-                    <td>
-                      <div style={{ minWidth: '160px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '4px' }}>
-                          <span>{row.normCount.toLocaleString()} / {normTotal.toLocaleString()}</span>
-                          <span style={{ color: 'var(--accent-primary)' }}>{pct(row.normCount, normTotal)}%</span>
-                        </div>
-                        <div className="progress-bar-track">
-                          <div className="progress-bar-fill" style={{ width: `${pct(row.normCount, normTotal)}%` }} />
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <div style={{ minWidth: '160px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '4px' }}>
-                          <span>{row.relCount.toLocaleString()} / {relTotal.toLocaleString()}</span>
-                          <span style={{ color: 'var(--accent-primary)' }}>{pct(row.relCount, relTotal)}%</span>
-                        </div>
-                        <div className="progress-bar-track">
-                          <div className="progress-bar-fill" style={{ width: `${pct(row.relCount, relTotal)}%` }} />
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="progress-card-grid">
+          {rows.map((row) => (
+            <article className="admin-card progress-person-card" key={row.id}>
+              <div className="progress-card-head">
+                <div className="progress-annotator-cell">
+                  {row.photoURL && <img src={row.photoURL} alt="" className="admin-avatar" />}
+                  <div>
+                    <div className="progress-annotator-name">{row.name || row.email}</div>
+                    <div className="progress-annotator-email">{row.email}</div>
+                  </div>
+                </div>
+                <strong className="progress-percent-pill">{row.overallPct}%</strong>
+              </div>
+
+              <div className="progress-card-meters">
+                <ProgressMeter count={row.overallCount} total={row.overallTotal} percent={row.overallPct} />
+                <div className="progress-mini-grid">
+                  <div>
+                    <span>Normalization</span>
+                    <ProgressMeter count={row.normCount} total={row.normTotal} percent={row.normPct} />
+                  </div>
+                  <div>
+                    <span>Reliability</span>
+                    <ProgressMeter count={row.relCount} total={row.relTotal} percent={row.relPct} />
+                  </div>
+                </div>
+              </div>
+
+              <div className="progress-time-cell">
+                <div>First: {formatDateTime(row.firstActivity)}</div>
+                <div>Latest: {formatDateTime(row.lastActivity)}</div>
+                <div>Span: {formatDuration(row.activeMs)}</div>
+              </div>
+
+              <SignalList signals={row.reviewSignals} />
+            </article>
+          ))}
         </div>
       )}
     </div>
   );
 }
+

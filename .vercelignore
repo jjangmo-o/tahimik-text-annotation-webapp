@@ -1,0 +1,5 @@
+# Large source data files — not needed in the deployed frontend
+Data Collected*.csv
+*.csv
+docs/
+tests/

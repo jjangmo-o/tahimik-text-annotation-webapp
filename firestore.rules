@@ -13,33 +13,33 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // ── User profiles ────────────────────────────────────────────────────────
+    // User profiles
     match /users/{uid} {
       // Users can read their own profile; admins can read all
       allow read: if request.auth.uid == uid || isAdmin();
       // Users can create their own profile on first login
       allow create: if request.auth.uid == uid;
-      // Only admins can update profiles (e.g., changing role, assigning batch)
+      // Only admins can update profiles, such as changing role or status
       // BUT users can update their own reliabilityShuffleOrder field
       allow update: if isAdmin() ||
         (request.auth.uid == uid &&
          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reliabilityShuffleOrder']));
     }
 
-    // ── Sentences (read-only for annotators) ─────────────────────────────────
+    // Sentences (read-only for annotators)
     match /sentences/{sentenceId} {
       allow read: if isAuth();
       allow write: if isAdmin();
     }
 
-    // ── Normalization annotations ────────────────────────────────────────────
+    // Normalization annotations
     // Annotators can only read/write their own annotations
     // Admins can read all
     match /normalization/{uid}/annotations/{annotationId} {
       allow read, write: if request.auth.uid == uid || isAdmin();
     }
 
-    // ── Reliability annotations ──────────────────────────────────────────────
+    // Reliability annotations
     // Same isolation: annotators cannot see each other's labels
     match /reliability/{uid}/annotations/{annotationId} {
       allow read, write: if request.auth.uid == uid || isAdmin();

@@ -1,19 +1,187 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+﻿import React, { useCallback, useEffect, useRef, useState } from "react";
+import { normalizationRules } from "../data/rules";
 import {
-  collection, query, where, getDocs,
-  doc, setDoc, serverTimestamp
-} from 'firebase/firestore';
-import { db } from '../firebase/config';
-import { normalizationRules } from '../data/rules';
-import { ChevronLeft, ChevronRight, Save, CheckCircle, Clock, AlertCircle } from 'lucide-react';
+  AlertCircle,
+  CheckCircle,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardCheck,
+  Clock,
+  PanelRightOpen,
+  Save,
+  ShieldAlert,
+  X,
+} from "lucide-react";
+import {
+  getSentencesForAnnotator,
+  loadExistingNormalization,
+  saveNormalization,
+  upsertUserProfile,
+} from "../lib/supabaseData";
+import {
+  buildNormalizationVisibleSentences,
+  getNextNormalizationIndex,
+  getNormalizationText,
+  isNormalizationEntryAnswered,
+} from "../lib/normalizationQueue";
+import { saveBeforeNavigation } from "../lib/saveBeforeNavigation";
 
 const DEBOUNCE_MS = 2000;
+const NORMALIZATION_GUIDE_ROWS = [
+  {
+    normalize: "The full form is clear and the shortcut mainly saves typing.",
+    preserve:
+      "Recognized acronym, initialism, proper-name abbreviation, or reaction marker.",
+    before: "pls help me / bkt siya",
+    after: "please help me / bakit siya",
+  },
+  {
+    normalize:
+      "Only if there is a formal expansion rule and tone is unchanged.",
+    preserve:
+      "Known organization, place, disease, program acronym, or reaction marker.",
+    before: "OMG ang lala / PUP student ako",
+    after: "OMG ang lala / PUP student ako",
+  },
+  {
+    normalize: "The intended word is obvious from context.",
+    preserve:
+      "The intended word is unclear or multiple standard words are possible.",
+    before: "bahat namin / aple",
+    after: "bahay namin / apple",
+  },
+  {
+    normalize:
+      "Missing letter is clear and the result has an accepted base form.",
+    preserve:
+      "The omission is part of slang, identity, or the target word is uncertain.",
+    before: "kaw ba yan / kumua siya",
+    after: "ikaw ba yan / kumuha siya",
+  },
+  {
+    normalize: "The number or symbol replaces a clear sound or repeated unit.",
+    preserve: "It is a username, hashtag, code, brand, or proper name.",
+    before: "d2 ako / gus2 ko / ku2ha",
+    after: "dito ako / gusto ko / kukuha",
+  },
+  {
+    normalize: "Repetition only lengthens an otherwise clear word.",
+    preserve:
+      "Repetition is part of a proper name, username, or unclear base form.",
+    before: "grabeeee naman / cuteee",
+    after: "grabe naman / cute",
+  },
+  {
+    normalize: "Casing is accidental, mixed, or hurts readability.",
+    preserve: "Valid acronym, initialism, or intentionally emphatic all-caps.",
+    before: "aNG Ganda niya",
+    after: "Ang ganda niya",
+  },
+  {
+    normalize:
+      "Fix casing only after protected leading items; do not capitalize just because a sentence starts with username, hashtag, URL, emoji, acronym, or stylized name.",
+    preserve:
+      "Starting item is a valid acronym, username, hashtag, URL, emoji, emoticon, code-like text, or stylized proper name.",
+    before:
+      "😭 sakit naman\n@juan kaw ba yan\niPhone gamit ko\nOMG ang lala",
+    after:
+      "😭 sakit naman\n@juan ikaw ba yan\niPhone gamit ko\nOMG ang lala",
+  },
+  {
+    normalize: "Not applicable.",
+    preserve:
+      "All-caps clearly signals shouting, anger, excitement, or strong emotion.",
+    before: "AYOKO NA",
+    after: "AYOKO NA",
+  },
+  {
+    normalize:
+      "Punctuation breaks readability, creates false pauses, or is accidentally repeated.",
+    preserve: "Terminal expressive punctuation carries tone.",
+    before: "hindi,,,, bagay kayo",
+    after: "hindi, bagay kayo",
+  },
+  {
+    normalize:
+      "Only normalize punctuation that is clearly accidental and not expressive.",
+    preserve:
+      "It expresses shock, anger, sarcasm, excitement, doubt, or intensity.",
+    before: "ayoko na!!! / bakit???",
+    after: "ayoko na!!! / bakit???",
+  },
+  {
+    normalize: "Do not normalize by adding punctuation.",
+    preserve:
+      "The sentence has no final period, question mark, or exclamation mark.",
+    before: "di ko alam bakit ganun",
+    after: "hindi ko alam bakit ganoon",
+  },
+  {
+    normalize: "Only fix noise around Tagalog or English words.",
+    preserve: "Tagalog-English mix is meaningful and natural.",
+    before: "di ko gets yan",
+    after: "hindi ko gets yan",
+  },
+  {
+    normalize:
+      "Affix-root boundary is unclear, missing, or inconsistently hyphenated.",
+    preserve: "The English root and Filipino affix are meaningful and natural.",
+    before: "nagconnect ako / mag review tayo",
+    after: "nag-connect ako / mag-review tayo",
+  },
+  {
+    normalize:
+      "Only fix spelling noise around slang if the slang itself is intended.",
+    preserve: "It carries identity, humor, tone, or community meaning.",
+    before: "lodi ang galing / charot lang",
+    after: "lodi ang galing / charot lang",
+  },
+  {
+    normalize:
+      "Never convert emoji to words unless the task explicitly requires it.",
+    preserve: "Emoji conveys emotion, sentiment, tone, or pragmatic meaning.",
+    before:
+      "sakit 😭 / haha 😂",
+    after:
+      "sakit 😭 / haha 😂",
+  },
+  {
+    normalize: "Not applicable.",
+    preserve: "Always preserve original uncertainty and flag for adjudication.",
+    before: "bhay ko siya",
+    after: "NEEDS_REVIEW",
+  },
+];
 
 function SaveStatusBadge({ status }) {
-  if (status === 'saved')   return <span className="save-badge saved"><CheckCircle size={13} /> All saved</span>;
-  if (status === 'saving')  return <span className="save-badge saving"><span className="spinner-xs" /> Saving…</span>;
-  if (status === 'unsaved') return <span className="save-badge unsaved"><Clock size={13} /> Unsaved changes</span>;
-  if (status === 'error')   return <span className="save-badge error"><AlertCircle size={13} /> Save failed</span>;
+  if (status === "saved") {
+    return (
+      <span className="save-badge saved">
+        <CheckCircle size={13} /> All saved
+      </span>
+    );
+  }
+  if (status === "saving") {
+    return (
+      <span className="save-badge saving">
+        <span className="spinner-xs" /> Saving...
+      </span>
+    );
+  }
+  if (status === "unsaved") {
+    return (
+      <span className="save-badge unsaved">
+        <Clock size={13} /> Unsaved changes
+      </span>
+    );
+  }
+  if (status === "error") {
+    return (
+      <span className="save-badge error">
+        <AlertCircle size={13} /> Save failed
+      </span>
+    );
+  }
   return null;
 }
 
@@ -21,135 +189,417 @@ export default function NormalizationTask({ user, userProfile }) {
   const [sentences, setSentences] = useState([]);
   const [annotations, setAnnotations] = useState({});
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [inputValue, setInputValue] = useState('');
+  const [selectedSentenceId, setSelectedSentenceId] = useState("");
+  const [inputValue, setInputValue] = useState("");
+  const [draftValues, setDraftValues] = useState({});
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const [saveStatus, setSaveStatus] = useState('saved');
+  const [loadError, setLoadError] = useState("");
+  const [saveStatus, setSaveStatus] = useState("saved");
+  const [pasteWarning, setPasteWarning] = useState("");
+  const [lastSaveError, setLastSaveError] = useState("");
+  const [showRulesGuide, setShowRulesGuide] = useState(false);
+  const [showUnansweredOnly, setShowUnansweredOnly] = useState(false);
+  const [pinnedSentenceId, setPinnedSentenceId] = useState("");
+  const [answeredInUnansweredIds, setAnsweredInUnansweredIds] = useState(
+    () => new Set(),
+  );
   const debounceRef = useRef(null);
+  const pasteWarningTimeoutRef = useRef(null);
   const currentIdRef = useRef(null);
-
-  // ── Load sentences + existing annotations ──────────────────────────────────
+  const inputValueRef = useRef("");
+  const draftValuesRef = useRef({});
+  const annotationsRef = useRef({});
+  const progressKey = user?.uid
+    ? `tahimik-progress:${user.uid}:normalization`
+    : "";
+  const progressIdKey = user?.uid
+    ? `tahimik-progress:${user.uid}:normalization:selected-id`
+    : "";
+  const setDraftValueForSentence = useCallback((sentenceId, text) => {
+    if (!sentenceId) return;
+    const nextDraftValues = {
+      ...draftValuesRef.current,
+      [sentenceId]: text,
+    };
+    draftValuesRef.current = nextDraftValues;
+    setDraftValues(nextDraftValues);
+  }, []);
   useEffect(() => {
-    if (!userProfile?.normalizationBatch) return;
+    if (!user?.uid || !userProfile?.id) return;
 
     const loadData = async () => {
       setLoading(true);
-      setLoadError('');
+      setLoadError("");
       try {
-        // No orderBy — sort client-side to avoid needing a composite index
-        const sentQ = query(
-          collection(db, 'sentences'),
-          where('batch', '==', userProfile.normalizationBatch)
+        const sentList = await getSentencesForAnnotator(
+          userProfile,
+          "normalization",
         );
-        const sentSnap = await getDocs(sentQ);
-        const sentList = sentSnap.docs
-          .map(d => ({ id: d.id, ...d.data() }))
-          .sort((a, b) => (a.originalIndex ?? 0) - (b.originalIndex ?? 0));
-
-        const annSnap = await getDocs(
-          collection(db, 'normalization', user.uid, 'annotations')
+        const existing = await loadExistingNormalization(user.uid);
+        const annMap = Object.fromEntries(
+          existing.map((entry) => [entry.sentence_id, entry]),
         );
-        const annMap = {};
-        annSnap.docs.forEach(d => { annMap[d.id] = d.data(); });
 
+        const savedSentenceId = progressIdKey
+          ? window.localStorage.getItem(progressIdKey)
+          : "";
+        const savedIndex = Number(
+          window.localStorage.getItem(progressKey) || 0,
+        );
+        const draftMap = Object.fromEntries(
+          existing.map((entry) => [
+            entry.sentence_id,
+            entry.normalizedText || entry.normalized_text || "",
+          ]),
+        );
+
+        annotationsRef.current = annMap;
+        draftValuesRef.current = draftMap;
+        const savedIdIndex = sentList.findIndex(
+          (sentence) => String(sentence.id) === String(savedSentenceId),
+        );
+        const initialIndex =
+          savedIdIndex >= 0
+            ? savedIdIndex
+            : Math.max(0, Math.min(sentList.length - 1, savedIndex));
         setSentences(sentList);
         setAnnotations(annMap);
+        setDraftValues(draftMap);
+        setCurrentIndex(initialIndex);
+        setSelectedSentenceId(sentList[initialIndex]?.id || "");
       } catch (err) {
-        console.error('Failed to load sentences:', err);
-        setLoadError(err.message || 'Failed to load sentences. Check Firestore rules and indexes.');
+        console.error("Failed to load sentences:", err);
+        setLoadError(err.message || "Failed to load assigned sentences.");
       }
       setLoading(false);
     };
 
     loadData();
-  }, [user.uid, userProfile?.normalizationBatch]);
+  }, [user.uid, userProfile?.id, progressKey, progressIdKey]);
 
-  // ── Sync textarea when navigating ─────────────────────────────────────────
   useEffect(() => {
-    if (sentences.length === 0) return;
-    const s = sentences[currentIndex];
-    if (s) {
-      currentIdRef.current = s.id;
-      setInputValue(annotations[s.id]?.normalizedText || '');
+    if (progressKey && sentences.length > 0 && !showUnansweredOnly) {
+      window.localStorage.setItem(progressKey, String(currentIndex));
     }
-  }, [currentIndex, sentences]); // intentionally not including annotations
+  }, [currentIndex, progressKey, sentences.length, showUnansweredOnly]);
 
-  // ── Save to Firestore ──────────────────────────────────────────────────────
-  const saveAnnotation = useCallback(async (sentenceId, text) => {
-    if (!sentenceId) return;
-    setSaveStatus('saving');
-    try {
-      const annData = {
-        sentenceId,
-        normalizedText: text,
-        status: text.trim() ? 'done' : 'pending',
-        lastModified: serverTimestamp(),
-        savedAt: serverTimestamp(),
-      };
-      await setDoc(
-        doc(db, 'normalization', user.uid, 'annotations', sentenceId),
-        annData,
-        { merge: true }
-      );
-      setAnnotations(prev => ({ ...prev, [sentenceId]: annData }));
-      setSaveStatus('saved');
-    } catch (err) {
-      console.error('Save failed', err);
-      setSaveStatus('error');
+  useEffect(() => {
+    if (progressIdKey && currentIdRef.current) {
+      window.localStorage.setItem(progressIdKey, String(currentIdRef.current));
     }
-  }, [user.uid]);
+  }, [currentIndex, progressIdKey, selectedSentenceId]);
 
-  // ── Auto-save debounce ─────────────────────────────────────────────────────
+  useEffect(() => {
+    return () => {
+      clearTimeout(debounceRef.current);
+
+      const sentenceId = currentIdRef.current;
+      if (progressIdKey && sentenceId) {
+        window.localStorage.setItem(progressIdKey, String(sentenceId));
+      }
+
+      if (!user?.uid || !sentenceId) return;
+
+      const text = inputValueRef.current;
+      const savedEntry =
+        annotationsRef.current[sentenceId] ||
+        annotationsRef.current[String(sentenceId)];
+      const savedText =
+        savedEntry?.normalizedText ?? savedEntry?.normalized_text ?? "";
+
+      if (text === savedText) return;
+
+      saveNormalization(user.uid, sentenceId, text, false, "").catch((err) => {
+        console.error("Final normalization save failed:", err);
+      });
+    };
+  }, [progressIdKey, user?.uid]);
+
+  const saveAnnotation = useCallback(
+    async (sentenceId, text) => {
+      if (!sentenceId) return;
+      setSaveStatus("saving");
+      setLastSaveError("");
+      try {
+        await upsertUserProfile({
+          id: user.uid,
+          email: user.email,
+          name: userProfile?.name || user.displayName || user.email,
+          photoURL: user.photoURL,
+          role: userProfile?.role || user.role || "annotator",
+          reliabilityShuffleOrder: userProfile?.reliabilityShuffleOrder || null,
+        });
+        const result = await saveNormalization(
+          user.uid,
+          sentenceId,
+          text,
+          false,
+          "",
+        );
+        const savedEntry = result?.data || null;
+        const annData = {
+          sentence_id: sentenceId,
+          normalizedText: text,
+          normalized_text: text,
+          status: text.trim() ? "done" : "pending",
+          submitted_at: savedEntry?.submitted_at || new Date().toISOString(),
+        };
+        annotationsRef.current = {
+          ...annotationsRef.current,
+          [sentenceId]: annData,
+        };
+        setAnnotations(annotationsRef.current);
+        setDraftValueForSentence(sentenceId, text);
+        setAnsweredInUnansweredIds((prev) => {
+          const next = new Set(prev);
+          if (text.trim()) next.add(sentenceId);
+          else next.delete(sentenceId);
+          return next;
+        });
+        setSaveStatus("saved");
+        return annData;
+      } catch (err) {
+        console.error("Save failed", err);
+        setLastSaveError(
+          err?.message ||
+            "Save failed. Check Supabase permissions and network.",
+        );
+        setSaveStatus("error");
+        return null;
+      }
+    },
+    [
+      user.uid,
+      user.email,
+      user.displayName,
+      user.photoURL,
+      user.role,
+      userProfile,
+      setDraftValueForSentence,
+    ],
+  );
+
   const handleChange = (value) => {
+    const sentenceId = currentIdRef.current || "";
+    inputValueRef.current = value;
+    if (showUnansweredOnly) setPinnedSentenceId(sentenceId);
     setInputValue(value);
-    setSaveStatus('unsaved');
+    setDraftValueForSentence(sentenceId, value);
+    setSaveStatus("unsaved");
     clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
-      saveAnnotation(currentIdRef.current, value);
+      saveAnnotation(sentenceId, value);
     }, DEBOUNCE_MS);
   };
 
-  const handleManualSave = () => {
+  const flushCurrentDraft = useCallback(async () => {
     clearTimeout(debounceRef.current);
-    saveAnnotation(currentIdRef.current, inputValue);
-  };
+    const sentenceId = currentIdRef.current;
+    if (!sentenceId) return null;
 
-  // ── Navigation ─────────────────────────────────────────────────────────────
-  const navigate = (dir) => {
-    clearTimeout(debounceRef.current);
-    if (saveStatus === 'unsaved') {
-      saveAnnotation(currentIdRef.current, inputValue);
+    const text = inputValueRef.current;
+    const savedEntry =
+      annotationsRef.current[sentenceId] ||
+      annotationsRef.current[String(sentenceId)];
+    const savedText =
+      savedEntry?.normalizedText ?? savedEntry?.normalized_text ?? "";
+
+    setDraftValueForSentence(sentenceId, text);
+    setAnsweredInUnansweredIds((prev) => {
+      const next = new Set(prev);
+      if (text.trim()) next.add(sentenceId);
+      else next.delete(sentenceId);
+      return next;
+    });
+
+    if (text === savedText && saveStatus !== "unsaved") {
+      return savedEntry || { sentence_id: sentenceId, unchanged: true };
     }
-    setCurrentIndex(prev => Math.max(0, Math.min(sentences.length - 1, prev + dir)));
+
+    return saveAnnotation(sentenceId, text);
+  }, [saveAnnotation, saveStatus, setDraftValueForSentence]);
+
+  const handleManualSave = async () => {
+    await flushCurrentDraft();
   };
 
-  // ── Stats ──────────────────────────────────────────────────────────────────
-  const doneCount = Object.values(annotations).filter(a => a.status === 'done').length;
+  const showPasteWarning = () => {
+    setPasteWarning(
+      "Copy/paste is disabled for normalization. Type your answer, or use the original sentence as a draft.",
+    );
+    window.clearTimeout(pasteWarningTimeoutRef.current);
+    pasteWarningTimeoutRef.current = window.setTimeout(
+      () => setPasteWarning(""),
+      4500,
+    );
+  };
+
+  const handlePasteBlocked = (event) => {
+    event.preventDefault();
+    showPasteWarning();
+  };
+
+  const handleKeyDown = (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v") {
+      event.preventDefault();
+      showPasteWarning();
+    }
+  };
+
+  const isNormalizationAnswered = (sentenceId) =>
+    isNormalizationEntryAnswered(annotations[sentenceId]);
+
+  const visibleSentences = buildNormalizationVisibleSentences({
+    sentences,
+    annotations,
+    draftValues,
+    showUnansweredOnly,
+    pinnedSentenceId,
+    answeredInSessionIds: answeredInUnansweredIds,
+  });
+  const indexedSentence =
+    visibleSentences[
+      Math.min(currentIndex, Math.max(visibleSentences.length - 1, 0))
+    ];
+  const selectedSentence = selectedSentenceId
+    ? visibleSentences.find(
+        (sentence) => String(sentence.id) === String(selectedSentenceId),
+      )
+    : null;
+  const currentSentence = selectedSentence || indexedSentence;
+
+  useEffect(() => {
+    if (sentences.length === 0) return;
+    const sentence = currentSentence;
+    if (!sentence) {
+      currentIdRef.current = null;
+      inputValueRef.current = "";
+      setInputValue("");
+      return;
+    }
+    currentIdRef.current = sentence.id;
+    if (progressIdKey) {
+      window.localStorage.setItem(progressIdKey, String(sentence.id));
+    }
+    if (String(selectedSentenceId) !== String(sentence.id)) {
+      setSelectedSentenceId(sentence.id);
+    }
+    const visibleIndex = visibleSentences.findIndex(
+      (visibleSentence) => String(visibleSentence.id) === String(sentence.id),
+    );
+    if (visibleIndex >= 0 && visibleIndex !== currentIndex) {
+      setCurrentIndex(visibleIndex);
+    }
+    const text = getNormalizationText(
+      sentence.id,
+      draftValuesRef.current,
+      annotationsRef.current,
+    );
+    inputValueRef.current = text;
+    setInputValue(text);
+  }, [
+    currentSentence?.id,
+    currentIndex,
+    progressIdKey,
+    selectedSentenceId,
+    sentences.length,
+    visibleSentences,
+  ]);
+
+  const handleUseOriginalAsDraft = () => {
+    const source = currentSentence?.noisy_text || currentSentence?.text || "";
+    handleChange(source);
+  };
+
+  const handleUnansweredToggle = async (checked) => {
+    const activeSentenceId = currentIdRef.current;
+    setPinnedSentenceId("");
+    await flushCurrentDraft();
+
+    if (checked) {
+      const upcomingVisible = buildNormalizationVisibleSentences({
+        sentences,
+        annotations: annotationsRef.current,
+        draftValues: draftValuesRef.current,
+        showUnansweredOnly: true,
+        pinnedSentenceId: "",
+        answeredInSessionIds: answeredInUnansweredIds,
+      });
+      const firstUnansweredId = upcomingVisible[0]?.id || "";
+      setSelectedSentenceId(firstUnansweredId);
+      setShowUnansweredOnly(true);
+      setCurrentIndex(0);
+      return;
+    }
+
+    const fullIndex = sentences.findIndex(
+      (sentence) => String(sentence.id) === String(activeSentenceId),
+    );
+    setPinnedSentenceId("");
+    setShowUnansweredOnly(false);
+    setSelectedSentenceId(activeSentenceId || sentences[fullIndex]?.id || "");
+    setCurrentIndex(fullIndex >= 0 ? fullIndex : 0);
+  };
+
+  const navigate = async (dir) => {
+    const activeSentenceId = currentIdRef.current;
+    await saveBeforeNavigation(flushCurrentDraft, () => {
+      const upcomingVisible = buildNormalizationVisibleSentences({
+        sentences,
+        annotations: annotationsRef.current,
+        draftValues: draftValuesRef.current,
+        showUnansweredOnly,
+        pinnedSentenceId: "",
+        answeredInSessionIds: answeredInUnansweredIds,
+      });
+      const next = getNextNormalizationIndex({
+        visibleSentences: upcomingVisible,
+        currentSentenceId: activeSentenceId,
+        currentIndex,
+        direction: dir,
+      });
+
+      const nextSentenceId = upcomingVisible[next]?.id || "";
+      setPinnedSentenceId("");
+      setSelectedSentenceId(nextSentenceId);
+      setCurrentIndex(next);
+      if (progressKey && !showUnansweredOnly) {
+        window.localStorage.setItem(progressKey, String(next));
+      }
+    });
+  };
+
+  useEffect(() => {
+    setCurrentIndex((current) =>
+      Math.min(current, Math.max(visibleSentences.length - 1, 0)),
+    );
+  }, [visibleSentences.length]);
+
+  const assignedSentenceIds = new Set(sentences.map((sentence) => sentence.id));
+  const doneCount = Object.values(annotations).filter(
+    (entry) =>
+      assignedSentenceIds.has(entry.sentence_id || entry.sentenceId) &&
+      (entry.status === "done" ||
+        entry.normalized_text ||
+        entry.normalizedText),
+  ).length;
 
   const getActionBadge = (action) => {
-    if (action === 'FIX')         return <span className="badge badge-fix">{action}</span>;
-    if (action === 'KEEP')        return <span className="badge badge-keep">{action}</span>;
-    if (action === 'STANDARDIZE') return <span className="badge badge-standardize">{action}</span>;
+    if (action === "FIX")
+      return <span className="badge badge-fix">{action}</span>;
+    if (action === "KEEP")
+      return <span className="badge badge-keep">{action}</span>;
+    if (action === "STANDARDIZE")
+      return <span className="badge badge-standardize">{action}</span>;
     return <span className="badge badge-review">{action}</span>;
   };
-
-  // ── Empty / loading states ─────────────────────────────────────────────────
-  if (!userProfile?.normalizationBatch) {
-    return (
-      <div className="task-waiting">
-        <Clock size={48} style={{ opacity: 0.3, marginBottom: '16px' }} />
-        <h3>Waiting for batch assignment</h3>
-        <p>The admin will assign your normalization batch soon. Check back later.</p>
-      </div>
-    );
-  }
 
   if (loading) {
     return (
       <div className="task-waiting">
         <span className="spinner-lg" />
-        <p style={{ marginTop: '16px', color: 'var(--text-secondary)' }}>
-          Loading your sentences…
+        <p style={{ marginTop: "16px", color: "var(--text-secondary)" }}>
+          Loading your assigned sentences...
         </p>
       </div>
     );
@@ -158,10 +608,26 @@ export default function NormalizationTask({ user, userProfile }) {
   if (loadError) {
     return (
       <div className="task-waiting">
-        <AlertCircle size={48} style={{ color: 'var(--danger)', opacity: 0.6, marginBottom: '16px' }} />
+        <AlertCircle
+          size={48}
+          style={{ color: "var(--danger)", opacity: 0.6, marginBottom: "16px" }}
+        />
         <h3>Failed to load sentences</h3>
-        <p style={{ fontSize: '0.85rem', marginTop: '8px', maxWidth: '500px', wordBreak: 'break-word' }}>{loadError}</p>
-        <button className="btn btn-secondary" style={{ marginTop: '20px' }} onClick={() => window.location.reload()}>
+        <p
+          style={{
+            fontSize: "0.85rem",
+            marginTop: "8px",
+            maxWidth: "500px",
+            wordBreak: "break-word",
+          }}
+        >
+          {loadError}
+        </p>
+        <button
+          className="btn btn-secondary"
+          style={{ marginTop: "20px" }}
+          onClick={() => window.location.reload()}
+        >
           Retry
         </button>
       </div>
@@ -171,111 +637,333 @@ export default function NormalizationTask({ user, userProfile }) {
   if (sentences.length === 0) {
     return (
       <div className="task-waiting">
-        <p>No sentences in Batch {userProfile.normalizationBatch} yet. Ask the admin to import them.</p>
+        <p>
+          No assigned normalization sentences yet. Ask the admin to distribute
+          the dataset.
+        </p>
       </div>
     );
   }
 
-  const currentSentence = sentences[currentIndex];
-
   return (
     <div className="main-content">
-      <div className="workspace">
-        <div className="glass-panel" style={{ padding: '24px' }}>
-          {/* Header */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
+      <div className="workspace glass-panel workspace-panel">
+        <div className="task-surface">
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: "16px",
+              flexWrap: "wrap",
+              gap: "12px",
+            }}
+          >
             <div>
               <h2 className="text-gradient">Normalization Task</h2>
-              <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                Batch {userProfile.normalizationBatch} &nbsp;·&nbsp;
-                {doneCount.toLocaleString()} / {sentences.length.toLocaleString()} done
+              <div
+                style={{
+                  fontSize: "0.85rem",
+                  color: "var(--text-secondary)",
+                  marginTop: "4px",
+                }}
+              >
+                Assigned normalization set &nbsp;-&nbsp;
+                {doneCount.toLocaleString()} /{" "}
+                {sentences.length.toLocaleString()} done
               </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "12px",
+                flexWrap: "wrap",
+              }}
+            >
+              <label className="task-filter-toggle">
+                <input
+                  type="checkbox"
+                  checked={showUnansweredOnly}
+                  onChange={(event) => {
+                    handleUnansweredToggle(event.target.checked);
+                  }}
+                />
+                Unanswered only
+              </label>
               <SaveStatusBadge status={saveStatus} />
-              <button className="btn btn-secondary" onClick={handleManualSave} disabled={saveStatus === 'saving' || saveStatus === 'saved'}>
+              <button
+                className="btn btn-secondary"
+                onClick={handleManualSave}
+                disabled={saveStatus === "saving" || saveStatus === "saved"}
+              >
                 <Save size={15} /> Save
               </button>
             </div>
           </div>
 
-          {/* Progress bar */}
-          <div className="progress-bar-track" style={{ marginBottom: '20px' }}>
-            <div className="progress-bar-fill" style={{ width: `${(doneCount / sentences.length) * 100}%` }} />
+          <div className="progress-bar-track" style={{ marginBottom: "20px" }}>
+            <div
+              className="progress-bar-fill"
+              style={{ width: `${(doneCount / sentences.length) * 100}%` }}
+            />
           </div>
 
-          {/* Sentence counter */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-            <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-              Sentence {currentIndex + 1} of {sentences.length.toLocaleString()}
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              marginBottom: "8px",
+            }}
+          >
+            <span
+              style={{ color: "var(--text-secondary)", fontSize: "0.85rem" }}
+            >
+              Sentence {visibleSentences.length === 0 ? 0 : currentIndex + 1} of{" "}
+              {visibleSentences.length.toLocaleString()}
+              {showUnansweredOnly ? " unanswered" : ""}
+              {currentSentence?.id
+                ? ` - Sentence ID: ${currentSentence.id}`
+                : ""}
             </span>
-            {annotations[currentSentence?.id]?.status === 'done' && (
-              <span style={{ color: 'var(--success)', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            {annotations[currentSentence?.id]?.status === "done" && (
+              <span
+                style={{
+                  color: "var(--success)",
+                  fontSize: "0.85rem",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "4px",
+                }}
+              >
                 <CheckCircle size={13} /> Done
               </span>
             )}
           </div>
 
-          {/* Original sentence */}
-          <div style={{ marginBottom: '24px' }}>
-            <h4 style={{ color: 'var(--text-secondary)', marginBottom: '8px', textTransform: 'uppercase', fontSize: '0.8rem', letterSpacing: '0.05em' }}>
+          <div style={{ marginBottom: "24px" }}>
+            <h4
+              style={{
+                color: "var(--text-secondary)",
+                marginBottom: "8px",
+                textTransform: "uppercase",
+                fontSize: "0.8rem",
+                letterSpacing: "0.05em",
+              }}
+            >
               Original Noisy Sentence
             </h4>
-            <div style={{ fontSize: '1.25rem', fontWeight: '500', padding: '16px', background: 'rgba(0,0,0,0.2)', borderRadius: 'var(--radius-md)', lineHeight: '1.6' }}>
-              {currentSentence?.text || 'N/A'}
+            <div
+              style={{
+                fontSize: "0.96rem",
+                fontWeight: "500",
+                padding: "16px",
+                background: "rgba(15, 23, 42, 0.05)",
+                color: "var(--text-secondary)",
+                borderRadius: "var(--radius-md)",
+                lineHeight: "1.6",
+              }}
+            >
+              {currentSentence?.noisy_text || currentSentence?.text || "N/A"}
             </div>
+            <button
+              className="btn btn-secondary"
+              onClick={handleUseOriginalAsDraft}
+              style={{
+                marginTop: "10px",
+                padding: "7px 12px",
+                fontSize: "0.82rem",
+              }}
+            >
+              <ClipboardCheck size={14} /> Use original as draft
+            </button>
           </div>
 
-          {/* Normalized output */}
           <div>
-            <h4 style={{ color: 'var(--text-secondary)', marginBottom: '8px', textTransform: 'uppercase', fontSize: '0.8rem', letterSpacing: '0.05em' }}>
+            <h4
+              style={{
+                color: "var(--text-secondary)",
+                marginBottom: "8px",
+                textTransform: "uppercase",
+                fontSize: "0.8rem",
+                letterSpacing: "0.05em",
+              }}
+            >
               Normalized Output
             </h4>
+            {lastSaveError && (
+              <div className="paste-warning" role="alert">
+                <AlertCircle size={16} />
+                <span>{lastSaveError}</span>
+              </div>
+            )}
+            {pasteWarning && (
+              <div className="paste-warning" role="alert">
+                <ShieldAlert size={16} />
+                <span>{pasteWarning}</span>
+              </div>
+            )}
             <textarea
               className="input-field"
               rows={4}
               value={inputValue}
-              onChange={(e) => handleChange(e.target.value)}
-              placeholder="Type the normalized/cleaned sentence here…"
-              style={{ resize: 'vertical' }}
+              onChange={(event) => handleChange(event.target.value)}
+              onPaste={handlePasteBlocked}
+              onKeyDown={handleKeyDown}
+              onDrop={handlePasteBlocked}
+              onCopy={handlePasteBlocked}
+              onCut={handlePasteBlocked}
+              autoCorrect="off"
+              autoCapitalize="off"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="Type the normalized/cleaned sentence here..."
+              style={{ resize: "vertical" }}
             />
           </div>
 
-          {/* Navigation */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '24px' }}>
-            <button className="btn btn-secondary" onClick={() => navigate(-1)} disabled={currentIndex === 0}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              marginTop: "24px",
+            }}
+          >
+            <button
+              className="btn btn-secondary"
+              onClick={() => navigate(-1)}
+              disabled={currentIndex === 0 || visibleSentences.length === 0}
+            >
               <ChevronLeft size={18} /> Previous
             </button>
-            <button className="btn btn-primary" onClick={() => navigate(1)} disabled={currentIndex === sentences.length - 1}>
+            <button
+              className="btn btn-primary"
+              onClick={() => navigate(1)}
+              disabled={
+                currentIndex >= visibleSentences.length - 1 ||
+                visibleSentences.length === 0
+              }
+            >
               Next <ChevronRight size={18} />
             </button>
           </div>
         </div>
       </div>
 
-      {/* Sidebar */}
       <div className="sidebar glass-panel">
-        <h3 style={{ marginBottom: '16px', borderBottom: '1px solid var(--panel-border)', paddingBottom: '12px' }}>
-          Normalization Rules
-        </h3>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "12px",
+            marginBottom: "16px",
+            borderBottom: "1px solid var(--panel-border)",
+            paddingBottom: "12px",
+          }}
+        >
+          <h3>Normalization Rules</h3>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setShowRulesGuide(true)}
+            style={{ padding: "7px 10px", fontSize: "0.82rem" }}
+            title="Open expanded normalization rules"
+          >
+            <PanelRightOpen size={15} /> Expand
+          </button>
+        </div>
         {normalizationRules.map((rule, idx) => (
-          <div key={idx} style={{ marginBottom: '16px', paddingBottom: '16px', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
+          <div
+            key={idx}
+            style={{
+              marginBottom: "16px",
+              paddingBottom: "16px",
+              borderBottom: "1px solid rgba(255,255,255,0.05)",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "flex-start",
+                marginBottom: "8px",
+              }}
+            >
               <strong>{rule.id}</strong>
               {getActionBadge(rule.action)}
             </div>
-            <div style={{ fontSize: '0.9rem', color: 'var(--text-primary)', marginBottom: '4px' }}>
+            <div
+              style={{
+                fontSize: "0.9rem",
+                color: "var(--text-primary)",
+                marginBottom: "4px",
+              }}
+            >
               <strong>{rule.name}</strong>
             </div>
-            <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '4px' }}>
+            <div
+              style={{
+                fontSize: "0.85rem",
+                color: "var(--text-secondary)",
+                marginBottom: "4px",
+              }}
+            >
               <em>When to apply:</em> {rule.condition}
             </div>
-            <div style={{ fontSize: '0.85rem', color: 'var(--warning)' }}>
+            <div style={{ fontSize: "0.85rem", color: "var(--warning)" }}>
               <em>Exception:</em> {rule.exception}
             </div>
           </div>
         ))}
       </div>
+      {showRulesGuide && (
+        <div className="rules-overlay-backdrop" role="dialog" aria-modal="true">
+          <div className="rules-overlay-card">
+            <div className="rules-overlay-header">
+              <div>
+                <h2 className="text-gradient">Normalization Rules Guide</h2>
+                <p style={{ color: "var(--text-secondary)", marginTop: "4px" }}>
+                  Expanded normalize/preserve guidance and examples.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setShowRulesGuide(false)}
+                style={{ padding: "8px 10px" }}
+                aria-label="Close normalization rules guide"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <table className="rules-table">
+              <thead>
+                <tr>
+                  <th>Normalize / standardize when...</th>
+                  <th>Preserve when...</th>
+                  <th>Before</th>
+                  <th>After</th>
+                </tr>
+              </thead>
+              <tbody>
+                {NORMALIZATION_GUIDE_ROWS.map((row, index) => (
+                  <tr key={index}>
+                    <td>{row.normalize}</td>
+                    <td>{row.preserve}</td>
+                    <td>
+                      <span className="rule-example">{row.before}</span>
+                    </td>
+                    <td>
+                      <span className="rule-example">{row.after}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

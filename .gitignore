@@ -22,3 +22,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Large source data files (imported at runtime, not part of the app)
+Data Collected*.csv
+*.csv
+
+# Local Supabase env (set these in Vercel instead)
+.env.local
