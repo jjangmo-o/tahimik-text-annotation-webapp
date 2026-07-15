@@ -10,7 +10,7 @@ The application is live and connected to Supabase.
 - Deployment repository: `https://github.com/Kamigumi/tahimik-annotator`
 - Deployment branch: `main`
 - Supabase project ID: `ivugeauyzgtyusxvpweh`
-- Current deployed commit: `65bb017`
+- Current deployed commit: `e0e542d`
 - Push remote: `myrepo`
 - Do not push to `origin`; it points to the original repository the user does not own.
 
@@ -205,6 +205,29 @@ session introduced. Fixed by giving `.rule-example` its own explicit
 color anomaly resurfaces elsewhere, don't rely on inherited text color
 anywhere in this app — always set it explicitly on the element in question.
 
+## Admin: Reset Progress
+
+Admin → Dataset page has a `Reset Progress` button next to `Delete All Data`,
+for wiping test-team answers before real annotators start, without needing
+to re-import or re-distribute:
+
+- `resetAnnotatorProgress()` in `supabaseData.js` deletes every row in
+  `normalizations` and `labelings` only. `sentences`, `assignments`, and
+  `users` are untouched — annotators keep the same assigned sentences, just
+  with nothing answered.
+- Distinct from `Delete All Data`, which also wipes `sentences` and
+  `assignments` and would require a full re-import + re-distribution
+  afterward. Don't conflate the two.
+- Uses a `.not(column, 'is', null)` match-everything delete predicate
+  (`sentence_id` is `not null` on both tables) rather than a sentinel-value
+  comparison — same robust pattern `assignmentPersistence.js` already uses.
+- Fixed a real, separate pre-existing bug found while verifying this in demo
+  mode: the fallback (local/demo) Supabase client had no `.not()` method at
+  all, so `createAssignments()` (via `replaceAssignments()`, which needs
+  `.not('task','is',null)`) has been silently broken in local/demo mode
+  since that fix landed — not something this change introduced, but it's
+  fixed now (`.not()` added to the fallback query engine in `supabase.js`).
+
 ## Verification
 
 Current verification results at commit `65bb017`:
@@ -246,6 +269,7 @@ Vercel deploys `myrepo/main`. Confirm the live HTML serves the new hashed JS/CSS
 ## Recent commits
 
 ```text
+e0e542d Add Reset Progress: clear saved answers without touching the dataset
 65bb017 Add expand/search to Reliability labels, share Common Words everywhere
 7be174a Add Common Words reference alongside Normalization Rules in the sidebar
 6504cee Make rules guide opaque and Escape-dismissible
