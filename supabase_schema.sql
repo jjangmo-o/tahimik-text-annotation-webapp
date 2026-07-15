@@ -10,6 +10,22 @@ create table if not exists public.users (
   created_at timestamptz default now()
 );
 
+-- `create table if not exists` above does NOT retroactively add columns to a
+-- users table that already existed from an earlier partial run of this
+-- script. These are idempotent no-ops on a table that already has every
+-- column, and safely repair one that's missing some.
+alter table public.users add column if not exists email text;
+alter table public.users add column if not exists name text;
+alter table public.users add column if not exists photo_url text;
+alter table public.users add column if not exists role text not null default 'annotator';
+alter table public.users add column if not exists status text not null default 'active';
+alter table public.users add column if not exists reliability_shuffle_order jsonb;
+alter table public.users add column if not exists created_at timestamptz default now();
+
+-- PostgREST caches the schema at startup; force it to pick up the columns
+-- above immediately instead of waiting for the next auto-refresh.
+notify pgrst, 'reload schema';
+
 create table if not exists public.sentences (
   id text primary key,
   noisy_text text not null,
