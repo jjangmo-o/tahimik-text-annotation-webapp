@@ -10,22 +10,6 @@ create table if not exists public.users (
   created_at timestamptz default now()
 );
 
--- `create table if not exists` above does NOT retroactively add columns to a
--- users table that already existed from an earlier partial run of this
--- script. These are idempotent no-ops on a table that already has every
--- column, and safely repair one that's missing some.
-alter table public.users add column if not exists email text;
-alter table public.users add column if not exists name text;
-alter table public.users add column if not exists photo_url text;
-alter table public.users add column if not exists role text not null default 'annotator';
-alter table public.users add column if not exists status text not null default 'active';
-alter table public.users add column if not exists reliability_shuffle_order jsonb;
-alter table public.users add column if not exists created_at timestamptz default now();
-
--- PostgREST caches the schema at startup; force it to pick up the columns
--- above immediately instead of waiting for the next auto-refresh.
-notify pgrst, 'reload schema';
-
 create table if not exists public.sentences (
   id text primary key,
   noisy_text text not null,
@@ -74,6 +58,49 @@ create table if not exists public.events (
   value jsonb,
   ts timestamptz default now()
 );
+
+-- `create table if not exists` above does NOT retroactively add columns to a
+-- table that already existed from an earlier, partial run of this script.
+-- Every ALTER below is an idempotent no-op on a table that already has the
+-- column, and safely repairs one that's missing it (this is exactly what
+-- caused "Could not find the 'email' column of 'users'" and then "Could not
+-- find the 'original_index' column of 'sentences'" — same root cause, every
+-- table, not just those two).
+alter table public.users add column if not exists email text;
+alter table public.users add column if not exists name text;
+alter table public.users add column if not exists photo_url text;
+alter table public.users add column if not exists role text not null default 'annotator';
+alter table public.users add column if not exists status text not null default 'active';
+alter table public.users add column if not exists reliability_shuffle_order jsonb;
+alter table public.users add column if not exists created_at timestamptz default now();
+
+alter table public.sentences add column if not exists noisy_text text;
+alter table public.sentences add column if not exists source_platform text;
+alter table public.sentences add column if not exists in_reliability boolean default false;
+alter table public.sentences add column if not exists original_index integer;
+alter table public.sentences add column if not exists created_at timestamptz default now();
+
+alter table public.assignments add column if not exists task text;
+alter table public.assignments add column if not exists status text not null default 'pending';
+alter table public.assignments add column if not exists created_at timestamptz default now();
+
+alter table public.normalizations add column if not exists normalized_text text;
+alter table public.normalizations add column if not exists needs_review boolean default false;
+alter table public.normalizations add column if not exists notes text;
+alter table public.normalizations add column if not exists submitted_at timestamptz default now();
+
+alter table public.labelings add column if not exists labels jsonb default '{}'::jsonb;
+alter table public.labelings add column if not exists needs_review boolean default false;
+alter table public.labelings add column if not exists submitted_at timestamptz default now();
+
+alter table public.events add column if not exists task text;
+alter table public.events add column if not exists type text;
+alter table public.events add column if not exists value jsonb;
+alter table public.events add column if not exists ts timestamptz default now();
+
+-- PostgREST caches the schema at startup; force it to pick up the columns
+-- above immediately instead of waiting for the next auto-refresh.
+notify pgrst, 'reload schema';
 
 create index if not exists idx_assignments_user_task on public.assignments(user_id, task, status);
 create index if not exists idx_assignments_sentence on public.assignments(sentence_id);
