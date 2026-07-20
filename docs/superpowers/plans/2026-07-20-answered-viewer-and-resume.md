@@ -1240,7 +1240,7 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 
 Then put the real hash into HANDOFF.md's `Current deployed commit:` line (`git log -1 --format=%h`), and amend is NOT needed — make a tiny follow-up commit only if the hash line was left stale.
 
-- [ ] **Step 4: Push to GitHub (myrepo ONLY)**
+- [x] **Step 4: Push to GitHub (myrepo ONLY)**
 
 ```bash
 git push myrepo main
@@ -1248,7 +1248,7 @@ git push myrepo main
 
 Expected: push succeeds to `https://github.com/Kamigumi/tahimik-annotator.git`. **Never run `git push origin ...`.**
 
-- [ ] **Step 5: Report the manual follow-up**
+- [x] **Step 5: Report the manual follow-up**
 
 In the final report, remind the user to run the `user_progress` SQL block (end of `supabase_schema.sql`) in the Supabase SQL Editor — cross-device resume stays localStorage-only until then.
 
