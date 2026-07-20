@@ -20,6 +20,12 @@ import {
   upsertUserProfile,
 } from "../lib/supabaseData";
 import { buildAnsweredReliabilitySentences } from "../lib/answeredSentences";
+import {
+  loadTaskProgress,
+  resolveInitialSentenceIndex,
+  saveTaskProgress,
+} from "../lib/progressPersistence";
+import { supabase } from "../lib/supabase";
 import { saveBeforeNavigation } from "../lib/saveBeforeNavigation";
 import { isEscapeKey } from "../lib/dialogKeyboard";
 
@@ -66,6 +72,11 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
   const [showExpandedGuide, setShowExpandedGuide] = useState(false);
   const latestSaveRef = React.useRef(Promise.resolve({ saved: true }));
   const progressKey = user?.uid ? `tahimik-progress:${user.uid}:reliability` : "";
+  const progressIdKey = user?.uid
+    ? `tahimik-progress:${user.uid}:reliability:selected-id`
+    : "";
+  const progressServerSaveRef = React.useRef(null);
+  const currentSentenceIdRef = React.useRef(null);
 
   useEffect(() => {
     if (!showExpandedGuide) return undefined;
@@ -97,9 +108,24 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
         );
 
         const savedIndex = Number(window.localStorage.getItem(progressKey) || 0);
+        const savedSentenceId = progressIdKey
+          ? window.localStorage.getItem(progressIdKey)
+          : "";
+        const remoteSentenceId = await loadTaskProgress(
+          supabase,
+          user.uid,
+          "reliability",
+        );
         setSentences(ordered);
         setAnnotations(annMap);
-        setCurrentIndex(Math.max(0, Math.min(ordered.length - 1, savedIndex)));
+        setCurrentIndex(
+          resolveInitialSentenceIndex({
+            sentences: ordered,
+            remoteSentenceId,
+            localSentenceId: savedSentenceId,
+            localIndex: savedIndex,
+          }),
+        );
       } catch (err) {
         console.error("Failed to load reliability sentences:", err);
         setLoadError(
@@ -110,7 +136,7 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
     };
 
     loadData();
-  }, [user.uid, progressKey]);
+  }, [user.uid, progressKey, progressIdKey]);
 
   
   const isReliabilityAnswered = (sentenceId) => {
@@ -133,6 +159,29 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
       window.localStorage.setItem(progressKey, String(currentIndex));
     }
   }, [currentIndex, progressKey, sentences.length, showUnansweredOnly]);
+
+  useEffect(() => {
+    const sentenceId = currentSentence?.id;
+    if (!sentenceId) return;
+    currentSentenceIdRef.current = sentenceId;
+    if (progressIdKey) {
+      window.localStorage.setItem(progressIdKey, String(sentenceId));
+    }
+    clearTimeout(progressServerSaveRef.current);
+    progressServerSaveRef.current = setTimeout(() => {
+      saveTaskProgress(supabase, user.uid, "reliability", sentenceId);
+    }, 1000);
+  }, [currentSentence?.id, progressIdKey, user.uid]);
+
+  useEffect(() => {
+    return () => {
+      clearTimeout(progressServerSaveRef.current);
+      const sentenceId = currentSentenceIdRef.current;
+      if (user?.uid && sentenceId) {
+        saveTaskProgress(supabase, user.uid, "reliability", sentenceId);
+      }
+    };
+  }, [user?.uid]);
 
   useEffect(() => {
     if (sentences.length === 0) return;
