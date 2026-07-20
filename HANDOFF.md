@@ -293,6 +293,26 @@ Also generalized the shared search-box/empty-state CSS classes (were
 `common-words-*`, now `panel-*`) since `CommonWordsReference.jsx` and the
 new picker both need them now, not just the word reference.
 
+## Answered viewer + cross-device resume (2026-07-20)
+
+1. **Browse Answered**: both tasks now have a "Browse Answered (N)" button next
+   to "Browse Unanswered". It opens the shared `SentencePicker`
+   (`src/components/SentencePicker.jsx`, which replaced `UnansweredPicker.jsx`)
+   with `showAnswer`, listing each answered sentence with its saved answer
+   (normalized text, or the active reliability labels). Clicking a row jumps to
+   it and turns off the "Unanswered only" filter so the target is visible.
+   Builders: `src/lib/answeredSentences.js` (unit tested).
+2. **Resume where you left off, on any device**: the last-viewed sentence id per
+   user per task is upserted (1s debounce) into the new `user_progress` table
+   (`src/lib/progressPersistence.js`, unit tested; schema at the end of
+   `supabase_schema.sql`). On load the priority is: server id > localStorage id
+   > localStorage index > 0. All backend errors are swallowed, so until the
+   SQL below is run the app just keeps using localStorage.
+
+**Manual step (run once in the Supabase SQL Editor):** the
+`user_progress` block at the end of `supabase_schema.sql` (create table +
+RLS policies + `notify pgrst, 'reload schema'`).
+
 ## Verification
 
 Current verification results at commit `6cb4d08`:
