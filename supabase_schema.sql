@@ -282,3 +282,29 @@ begin
 end
 $$;
 
+-- Last-viewed sentence per user per task ("resume where I left off" across
+-- devices; localStorage only survives on a single browser). Safe to rerun.
+create table if not exists public.user_progress (
+  user_id uuid not null references public.users(id) on delete cascade,
+  task text not null,
+  last_sentence_id text,
+  updated_at timestamptz default now(),
+  primary key (user_id, task)
+);
+
+alter table public.user_progress enable row level security;
+
+drop policy if exists "user_progress read own or admin" on public.user_progress;
+create policy "user_progress read own or admin" on public.user_progress
+  for select to authenticated using (user_id = auth.uid() or public.is_tahimik_admin());
+
+drop policy if exists "user_progress insert own" on public.user_progress;
+create policy "user_progress insert own" on public.user_progress
+  for insert to authenticated with check (user_id = auth.uid());
+
+drop policy if exists "user_progress update own" on public.user_progress;
+create policy "user_progress update own" on public.user_progress
+  for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+notify pgrst, 'reload schema';
+
