@@ -27,6 +27,7 @@ import {
   getNormalizationText,
   isNormalizationEntryAnswered,
 } from "../lib/normalizationQueue";
+import { buildAnsweredNormalizationSentences } from "../lib/answeredSentences";
 import { saveBeforeNavigation } from "../lib/saveBeforeNavigation";
 import { isEscapeKey } from "../lib/dialogKeyboard";
 
@@ -205,6 +206,7 @@ export default function NormalizationTask({ user, userProfile }) {
   const [sidebarView, setSidebarView] = useState("rules"); // "rules" | "words"
   const [showUnansweredOnly, setShowUnansweredOnly] = useState(false);
   const [showUnansweredPicker, setShowUnansweredPicker] = useState(false);
+  const [showAnsweredPicker, setShowAnsweredPicker] = useState(false);
   const [pinnedSentenceId, setPinnedSentenceId] = useState("");
   const [answeredInUnansweredIds, setAnsweredInUnansweredIds] = useState(
     () => new Set(),
@@ -481,6 +483,11 @@ export default function NormalizationTask({ user, userProfile }) {
     pinnedSentenceId: "",
     answeredInSessionIds: answeredInUnansweredIds,
   });
+  const answeredSentences = buildAnsweredNormalizationSentences({
+    sentences,
+    annotations,
+    draftValues,
+  });
   const indexedSentence =
     visibleSentences[
       Math.min(currentIndex, Math.max(visibleSentences.length - 1, 0))
@@ -540,6 +547,14 @@ export default function NormalizationTask({ user, userProfile }) {
     setPinnedSentenceId("");
     setSelectedSentenceId(sentenceId);
     setShowUnansweredPicker(false);
+  };
+
+  const handleJumpToAnswered = async (sentenceId) => {
+    await flushCurrentDraft();
+    setPinnedSentenceId("");
+    setShowUnansweredOnly(false);
+    setSelectedSentenceId(sentenceId);
+    setShowAnsweredPicker(false);
   };
 
   const handleUnansweredToggle = async (checked) => {
@@ -730,6 +745,15 @@ export default function NormalizationTask({ user, userProfile }) {
                 title="Browse unanswered sentences by ID or preview"
               >
                 <ListChecks size={15} /> Browse Unanswered ({unansweredSentences.length.toLocaleString()})
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setShowAnsweredPicker(true)}
+                style={{ padding: "7px 12px", fontSize: "0.85rem" }}
+                title="Browse answered sentences and their saved answers"
+              >
+                <CheckCircle size={15} /> Browse Answered ({answeredSentences.length.toLocaleString()})
               </button>
               <SaveStatusBadge status={saveStatus} />
               <button
@@ -1040,6 +1064,16 @@ export default function NormalizationTask({ user, userProfile }) {
         onClose={() => setShowUnansweredPicker(false)}
         sentences={unansweredSentences}
         onSelect={handleJumpToSentence}
+      />
+      <SentencePicker
+        open={showAnsweredPicker}
+        onClose={() => setShowAnsweredPicker(false)}
+        sentences={answeredSentences}
+        onSelect={handleJumpToAnswered}
+        title="Answered Sentences"
+        subtitleSuffix="answered so far. Click one to jump straight to it."
+        emptyMessage="No answered sentences yet."
+        showAnswer
       />
     </div>
   );
