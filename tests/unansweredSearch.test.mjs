@@ -35,3 +35,12 @@ test('returns an empty array when nothing matches', () => {
 test('handles a missing/undefined list gracefully', () => {
   assert.deepEqual(filterUnansweredSentences(undefined, 'x'), []);
 });
+
+test('matches on the answer preview when present', () => {
+  const answered = [
+    { id: 'RAW-00001', noisy_text: 'pls help me', answer_preview: 'please help me' },
+    { id: 'RAW-00002', noisy_text: 'd2 ako', answer_preview: 'dito ako' },
+  ];
+  const result = filterUnansweredSentences(answered, 'dito');
+  assert.deepEqual(result.map((s) => s.id), ['RAW-00002']);
+});

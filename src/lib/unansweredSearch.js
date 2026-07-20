@@ -4,6 +4,11 @@ export function filterUnansweredSentences(sentences, query) {
   if (!q) return list;
   return list.filter((sentence) => {
     const preview = String(sentence.noisy_text || sentence.text || '');
-    return String(sentence.id).toLowerCase().includes(q) || preview.toLowerCase().includes(q);
+    const answer = String(sentence.answer_preview || '');
+    return (
+      String(sentence.id).toLowerCase().includes(q) ||
+      preview.toLowerCase().includes(q) ||
+      answer.toLowerCase().includes(q)
+    );
   });
 }
