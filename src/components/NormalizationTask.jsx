@@ -28,6 +28,12 @@ import {
   isNormalizationEntryAnswered,
 } from "../lib/normalizationQueue";
 import { buildAnsweredNormalizationSentences } from "../lib/answeredSentences";
+import {
+  loadTaskProgress,
+  resolveInitialSentenceIndex,
+  saveTaskProgress,
+} from "../lib/progressPersistence";
+import { supabase } from "../lib/supabase";
 import { saveBeforeNavigation } from "../lib/saveBeforeNavigation";
 import { isEscapeKey } from "../lib/dialogKeyboard";
 
@@ -212,6 +218,7 @@ export default function NormalizationTask({ user, userProfile }) {
     () => new Set(),
   );
   const debounceRef = useRef(null);
+  const progressServerSaveRef = useRef(null);
   const pasteWarningTimeoutRef = useRef(null);
   const currentIdRef = useRef(null);
   const inputValueRef = useRef("");
@@ -273,13 +280,17 @@ export default function NormalizationTask({ user, userProfile }) {
 
         annotationsRef.current = annMap;
         draftValuesRef.current = draftMap;
-        const savedIdIndex = sentList.findIndex(
-          (sentence) => String(sentence.id) === String(savedSentenceId),
+        const remoteSentenceId = await loadTaskProgress(
+          supabase,
+          user.uid,
+          "normalization",
         );
-        const initialIndex =
-          savedIdIndex >= 0
-            ? savedIdIndex
-            : Math.max(0, Math.min(sentList.length - 1, savedIndex));
+        const initialIndex = resolveInitialSentenceIndex({
+          sentences: sentList,
+          remoteSentenceId,
+          localSentenceId: savedSentenceId,
+          localIndex: savedIndex,
+        });
         setSentences(sentList);
         setAnnotations(annMap);
         setDraftValues(draftMap);
@@ -314,6 +325,11 @@ export default function NormalizationTask({ user, userProfile }) {
       const sentenceId = currentIdRef.current;
       if (progressIdKey && sentenceId) {
         window.localStorage.setItem(progressIdKey, String(sentenceId));
+      }
+
+      clearTimeout(progressServerSaveRef.current);
+      if (user?.uid && sentenceId) {
+        saveTaskProgress(supabase, user.uid, "normalization", sentenceId);
       }
 
       if (!user?.uid || !sentenceId) return;
@@ -512,6 +528,10 @@ export default function NormalizationTask({ user, userProfile }) {
     if (progressIdKey) {
       window.localStorage.setItem(progressIdKey, String(sentence.id));
     }
+    clearTimeout(progressServerSaveRef.current);
+    progressServerSaveRef.current = setTimeout(() => {
+      saveTaskProgress(supabase, user.uid, "normalization", sentence.id);
+    }, 1000);
     if (String(selectedSentenceId) !== String(sentence.id)) {
       setSelectedSentenceId(sentence.id);
     }
