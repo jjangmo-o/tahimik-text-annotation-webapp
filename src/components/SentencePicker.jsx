@@ -6,10 +6,19 @@ import { filterUnansweredSentences } from "../lib/unansweredSearch";
 const MAX_RENDERED_ROWS = 300;
 
 // Shared by NormalizationTask and ReliabilityLabelingTask: a searchable
-// list of the caller's unanswered sentences (id + noisy-text preview) that
-// jumps straight to whichever one is clicked, instead of only being able to
-// step through them one at a time via Previous/Next.
-export default function UnansweredPicker({ open, onClose, sentences, onSelect }) {
+// list of sentences (id + noisy-text preview, plus the saved answer when
+// showAnswer is set) that jumps straight to whichever one is clicked,
+// instead of only being able to step through them via Previous/Next.
+export default function SentencePicker({
+  open,
+  onClose,
+  sentences,
+  onSelect,
+  title = "Unanswered Sentences",
+  subtitleSuffix = "left. Click one to jump straight to it.",
+  emptyMessage = "Nothing left unanswered.",
+  showAnswer = false,
+}) {
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -37,9 +46,9 @@ export default function UnansweredPicker({ open, onClose, sentences, onSelect })
       <div className="rules-overlay-card">
         <div className="rules-overlay-header">
           <div>
-            <h2 className="text-gradient">Unanswered Sentences</h2>
+            <h2 className="text-gradient">{title}</h2>
             <p style={{ color: "var(--text-secondary)", marginTop: "4px" }}>
-              {(sentences || []).length.toLocaleString()} left. Click one to jump straight to it.
+              {(sentences || []).length.toLocaleString()} {subtitleSuffix}
             </p>
           </div>
           <button
@@ -47,7 +56,7 @@ export default function UnansweredPicker({ open, onClose, sentences, onSelect })
             className="btn btn-secondary"
             onClick={onClose}
             style={{ padding: "8px 10px" }}
-            aria-label="Close unanswered sentence list"
+            aria-label={`Close ${title.toLowerCase()} list`}
           >
             <X size={16} />
           </button>
@@ -59,14 +68,18 @@ export default function UnansweredPicker({ open, onClose, sentences, onSelect })
             type="text"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search by sentence ID or text..."
-            aria-label="Search unanswered sentences"
+            placeholder={
+              showAnswer
+                ? "Search by sentence ID, text, or answer..."
+                : "Search by sentence ID or text..."
+            }
+            aria-label={`Search ${title.toLowerCase()}`}
           />
         </div>
 
         {visible.length === 0 ? (
           <div className="panel-empty">
-            {(sentences || []).length === 0 ? "Nothing left unanswered." : "No matches."}
+            {(sentences || []).length === 0 ? emptyMessage : "No matches."}
           </div>
         ) : (
           <div className="unanswered-picker-list">
@@ -78,9 +91,20 @@ export default function UnansweredPicker({ open, onClose, sentences, onSelect })
                 onClick={() => onSelect(sentence.id)}
               >
                 <span className="unanswered-picker-id">{sentence.id}</span>
-                <span className="unanswered-picker-preview">
-                  {sentence.noisy_text || sentence.text || ""}
-                </span>
+                {showAnswer ? (
+                  <span className="unanswered-picker-main">
+                    <span className="unanswered-picker-preview">
+                      {sentence.noisy_text || sentence.text || ""}
+                    </span>
+                    <span className="unanswered-picker-answer">
+                      {sentence.answer_preview || ""}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="unanswered-picker-preview">
+                    {sentence.noisy_text || sentence.text || ""}
+                  </span>
+                )}
               </button>
             ))}
           </div>

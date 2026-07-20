@@ -2,7 +2,7 @@
 import { labelDictionary } from "../data/rules";
 import { getLabelExamples } from "../data/labelExamples";
 import CommonWordsReference from "./CommonWordsReference";
-import UnansweredPicker from "./UnansweredPicker";
+import SentencePicker from "./SentencePicker";
 import {
   ChevronLeft,
   ChevronRight,
@@ -640,7 +640,7 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
           </div>
         </div>
       )}
-      <UnansweredPicker
+      <SentencePicker
         open={showUnansweredPicker}
         onClose={() => setShowUnansweredPicker(false)}
         sentences={unansweredSentences}

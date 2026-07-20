@@ -1,7 +1,7 @@
 ﻿import React, { useCallback, useEffect, useRef, useState } from "react";
 import { normalizationRules } from "../data/rules";
 import CommonWordsReference from "./CommonWordsReference";
-import UnansweredPicker from "./UnansweredPicker";
+import SentencePicker from "./SentencePicker";
 import {
   AlertCircle,
   CheckCircle,
@@ -1035,7 +1035,7 @@ export default function NormalizationTask({ user, userProfile }) {
           </div>
         </div>
       )}
-      <UnansweredPicker
+      <SentencePicker
         open={showUnansweredPicker}
         onClose={() => setShowUnansweredPicker(false)}
         sentences={unansweredSentences}

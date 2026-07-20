@@ -411,6 +411,21 @@ body::before {
   white-space: nowrap;
 }
 
+.unanswered-picker-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.unanswered-picker-answer {
+  font-size: 0.78rem;
+  color: var(--success);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .label-example {
   margin-top: 6px;
   padding: 10px 12px;
