@@ -10,7 +10,7 @@ The application is live and connected to Supabase.
 - Deployment repository: `https://github.com/Kamigumi/tahimik-annotator`
 - Deployment branch: `main`
 - Supabase project ID: `ivugeauyzgtyusxvpweh`
-- Current deployed commit: `6cb4d08`
+- Current deployed commit: `f0a091d`
 - Push remote: `myrepo`
 - Do not push to `origin`; it points to the original repository the user does not own.
 
