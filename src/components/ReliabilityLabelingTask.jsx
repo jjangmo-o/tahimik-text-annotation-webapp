@@ -19,6 +19,7 @@ import {
   loadExistingLabeling,
   upsertUserProfile,
 } from "../lib/supabaseData";
+import { buildAnsweredReliabilitySentences } from "../lib/answeredSentences";
 import { saveBeforeNavigation } from "../lib/saveBeforeNavigation";
 import { isEscapeKey } from "../lib/dialogKeyboard";
 
@@ -60,6 +61,7 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
   const [lastSaveError, setLastSaveError] = useState("");
   const [showUnansweredOnly, setShowUnansweredOnly] = useState(false);
   const [showUnansweredPicker, setShowUnansweredPicker] = useState(false);
+  const [showAnsweredPicker, setShowAnsweredPicker] = useState(false);
   const [sidebarView, setSidebarView] = useState("labels"); // "labels" | "words"
   const [showExpandedGuide, setShowExpandedGuide] = useState(false);
   const latestSaveRef = React.useRef(Promise.resolve({ saved: true }));
@@ -119,6 +121,10 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
   const unansweredSentences = sentences.filter(
     (sentence) => !isReliabilityAnswered(sentence.id),
   );
+  const answeredSentences = buildAnsweredReliabilitySentences({
+    sentences,
+    annotations,
+  });
   const visibleSentences = showUnansweredOnly ? unansweredSentences : sentences;
   const visibleIndex = Math.min(currentIndex, Math.max(visibleSentences.length - 1, 0));
   const currentSentence = visibleSentences[visibleIndex];
@@ -234,6 +240,17 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
     setShowUnansweredPicker(false);
   };
 
+  const handleJumpToAnswered = async (sentenceId) => {
+    await saveBeforeNavigation(() => latestSaveRef.current, () => {
+      const index = sentences.findIndex(
+        (sentence) => String(sentence.id) === String(sentenceId),
+      );
+      setShowUnansweredOnly(false);
+      setCurrentIndex(Math.max(0, index));
+    });
+    setShowAnsweredPicker(false);
+  };
+
   useEffect(() => {
     if (showUnansweredOnly) {
       setCurrentIndex(0);
@@ -342,6 +359,15 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
                 title="Browse unanswered sentences by ID or preview"
               >
                 <ListChecks size={15} /> Browse Unanswered ({unansweredSentences.length.toLocaleString()})
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setShowAnsweredPicker(true)}
+                style={{ padding: "7px 12px", fontSize: "0.85rem" }}
+                title="Browse answered sentences and their labels"
+              >
+                <CheckCircle size={15} /> Browse Answered ({answeredSentences.length.toLocaleString()})
               </button>
               <SaveStatusBadge status={saveStatus} />
               {lastSaveError && (
@@ -645,6 +671,16 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
         onClose={() => setShowUnansweredPicker(false)}
         sentences={unansweredSentences}
         onSelect={handleJumpToSentence}
+      />
+      <SentencePicker
+        open={showAnsweredPicker}
+        onClose={() => setShowAnsweredPicker(false)}
+        sentences={answeredSentences}
+        onSelect={handleJumpToAnswered}
+        title="Answered Sentences"
+        subtitleSuffix="answered so far. Click one to jump straight to it."
+        emptyMessage="No answered sentences yet."
+        showAnswer
       />
     </div>
   );
