@@ -70,8 +70,8 @@ export default function SentencePicker({
             onChange={(event) => setQuery(event.target.value)}
             placeholder={
               showAnswer
-                ? "Search by sentence ID, text, or answer..."
-                : "Search by sentence ID or text..."
+                ? "Search by sentence no. (#12), ID, text, or answer..."
+                : "Search by sentence no. (#12), ID, or text..."
             }
             aria-label={`Search ${title.toLowerCase()}`}
           />
@@ -90,6 +90,9 @@ export default function SentencePicker({
                 className="unanswered-picker-row"
                 onClick={() => onSelect(sentence.id)}
               >
+                <span className="unanswered-picker-seq">
+                  {sentence.seq ? `#${sentence.seq}` : ""}
+                </span>
                 <span className="unanswered-picker-id">{sentence.id}</span>
                 {showAnswer ? (
                   <span className="unanswered-picker-main">

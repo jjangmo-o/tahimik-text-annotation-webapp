@@ -395,6 +395,15 @@ body::before {
   background: rgba(255, 255, 255, 0.05);
 }
 
+.unanswered-picker-seq {
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  flex-shrink: 0;
+  min-width: 56px;
+}
+
 .unanswered-picker-id {
   font-family: "SFMono-Regular", Consolas, monospace;
   font-size: 0.8rem;
