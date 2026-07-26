@@ -28,6 +28,7 @@ import {
 import { supabase } from "../lib/supabase";
 import { saveBeforeNavigation } from "../lib/saveBeforeNavigation";
 import { isEscapeKey } from "../lib/dialogKeyboard";
+import { attachSequenceNumbers } from "../lib/sentenceNumbers";
 
 function SaveStatusBadge({ status }) {
   if (status === "saved")
@@ -98,9 +99,8 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
         // getSentencesForAnnotator) rather than a per-annotator shuffle, so
         // completed sentence sets overlap as annotators progress instead of
         // only converging once everyone finishes their own random order.
-        const ordered = await getSentencesForAnnotator(
-          userProfile,
-          "reliability",
+        const ordered = attachSequenceNumbers(
+          await getSentencesForAnnotator(userProfile, "reliability"),
         );
         const existing = await loadExistingLabeling(user.uid);
         const annMap = Object.fromEntries(
@@ -446,6 +446,7 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
             >
               Sentence {visibleSentences.length === 0 ? 0 : currentIndex + 1} of {visibleSentences.length.toLocaleString()}
               {showUnansweredOnly ? " unanswered" : ""}
+              {currentSentence?.seq ? ` - No. ${currentSentence.seq}` : ""}
               {currentSentence?.id ? ` - Rel ID: ${currentSentence.id}` : ""}
             </span>
           </div>

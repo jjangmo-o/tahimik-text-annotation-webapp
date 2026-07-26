@@ -36,6 +36,7 @@ import {
 import { supabase } from "../lib/supabase";
 import { saveBeforeNavigation } from "../lib/saveBeforeNavigation";
 import { isEscapeKey } from "../lib/dialogKeyboard";
+import { attachSequenceNumbers } from "../lib/sentenceNumbers";
 
 const DEBOUNCE_MS = 2000;
 const NORMALIZATION_GUIDE_ROWS = [
@@ -256,9 +257,8 @@ export default function NormalizationTask({ user, userProfile }) {
       setLoading(true);
       setLoadError("");
       try {
-        const sentList = await getSentencesForAnnotator(
-          userProfile,
-          "normalization",
+        const sentList = attachSequenceNumbers(
+          await getSentencesForAnnotator(userProfile, "normalization"),
         );
         const existing = await loadExistingNormalization(user.uid);
         const annMap = Object.fromEntries(
@@ -806,6 +806,7 @@ export default function NormalizationTask({ user, userProfile }) {
               Sentence {visibleSentences.length === 0 ? 0 : currentIndex + 1} of{" "}
               {visibleSentences.length.toLocaleString()}
               {showUnansweredOnly ? " unanswered" : ""}
+              {currentSentence?.seq ? ` - No. ${currentSentence.seq}` : ""}
               {currentSentence?.id
                 ? ` - Sentence ID: ${currentSentence.id}`
                 : ""}
