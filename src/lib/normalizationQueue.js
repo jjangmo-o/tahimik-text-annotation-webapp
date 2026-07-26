@@ -6,10 +6,6 @@ function getBySentenceId(source = {}, sentenceId) {
   return source[sentenceId] ?? source[String(sentenceId)];
 }
 
-function hasAnsweredInSession(answeredInSessionIds, sentenceId) {
-  return answeredInSessionIds?.has?.(sentenceId) || answeredInSessionIds?.has?.(String(sentenceId));
-}
-
 export function isNormalizationEntryAnswered(entry) {
   return hasText(entry?.normalized_text) || hasText(entry?.normalizedText);
 }
@@ -20,22 +16,19 @@ export function getNormalizationText(sentenceId, draftValues = {}, annotations =
   return draftText ?? savedEntry?.normalizedText ?? savedEntry?.normalized_text ?? "";
 }
 
-export function buildNormalizationVisibleSentences({
+// Live list of not-yet-answered sentences (no saved text AND no non-empty
+// draft). Feeds the Browse Unanswered picker/count and new snapshots; the
+// visible list in unanswered mode is a frozen snapshot (see
+// unansweredSnapshot.js), not this live list.
+export function buildUnansweredNormalizationSentences({
   sentences = [],
   annotations = {},
   draftValues = {},
-  showUnansweredOnly = false,
-  pinnedSentenceId = "",
-  answeredInSessionIds = new Set(),
-}) {
-  if (!showUnansweredOnly) return sentences;
+} = {}) {
   return sentences.filter((sentence) => {
-    const isPinned = String(sentence.id) === String(pinnedSentenceId);
-    const isAnswered =
-      isNormalizationEntryAnswered(getBySentenceId(annotations, sentence.id)) ||
-      hasText(getBySentenceId(draftValues, sentence.id)) ||
-      hasAnsweredInSession(answeredInSessionIds, sentence.id);
-    return !isAnswered || isPinned;
+    const entry = getBySentenceId(annotations, sentence.id);
+    const draft = getBySentenceId(draftValues, sentence.id);
+    return !isNormalizationEntryAnswered(entry) && !hasText(draft);
   });
 }
 export function getNextNormalizationIndex({

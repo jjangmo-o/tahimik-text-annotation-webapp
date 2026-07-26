@@ -22,7 +22,7 @@ import {
   upsertUserProfile,
 } from "../lib/supabaseData";
 import {
-  buildNormalizationVisibleSentences,
+  buildUnansweredNormalizationSentences,
   getNextNormalizationIndex,
   getNormalizationText,
   isNormalizationEntryAnswered,
@@ -37,6 +37,7 @@ import { supabase } from "../lib/supabase";
 import { saveBeforeNavigation } from "../lib/saveBeforeNavigation";
 import { isEscapeKey } from "../lib/dialogKeyboard";
 import { attachSequenceNumbers } from "../lib/sentenceNumbers";
+import { buildUnansweredIdSnapshot, filterBySnapshot } from "../lib/unansweredSnapshot";
 
 const DEBOUNCE_MS = 2000;
 const NORMALIZATION_GUIDE_ROWS = [
@@ -212,12 +213,9 @@ export default function NormalizationTask({ user, userProfile }) {
   const [showRulesGuide, setShowRulesGuide] = useState(false);
   const [sidebarView, setSidebarView] = useState("rules"); // "rules" | "words"
   const [showUnansweredOnly, setShowUnansweredOnly] = useState(false);
+  const [unansweredSnapshot, setUnansweredSnapshot] = useState(null);
   const [showUnansweredPicker, setShowUnansweredPicker] = useState(false);
   const [showAnsweredPicker, setShowAnsweredPicker] = useState(false);
-  const [pinnedSentenceId, setPinnedSentenceId] = useState("");
-  const [answeredInUnansweredIds, setAnsweredInUnansweredIds] = useState(
-    () => new Set(),
-  );
   const debounceRef = useRef(null);
   const progressServerSaveRef = useRef(null);
   const pasteWarningTimeoutRef = useRef(null);
@@ -384,12 +382,6 @@ export default function NormalizationTask({ user, userProfile }) {
         };
         setAnnotations(annotationsRef.current);
         setDraftValueForSentence(sentenceId, text);
-        setAnsweredInUnansweredIds((prev) => {
-          const next = new Set(prev);
-          if (text.trim()) next.add(sentenceId);
-          else next.delete(sentenceId);
-          return next;
-        });
         setSaveStatus("saved");
         return annData;
       } catch (err) {
@@ -416,7 +408,6 @@ export default function NormalizationTask({ user, userProfile }) {
   const handleChange = (value) => {
     const sentenceId = currentIdRef.current || "";
     inputValueRef.current = value;
-    if (showUnansweredOnly) setPinnedSentenceId(sentenceId);
     setInputValue(value);
     setDraftValueForSentence(sentenceId, value);
     setSaveStatus("unsaved");
@@ -439,12 +430,6 @@ export default function NormalizationTask({ user, userProfile }) {
       savedEntry?.normalizedText ?? savedEntry?.normalized_text ?? "";
 
     setDraftValueForSentence(sentenceId, text);
-    setAnsweredInUnansweredIds((prev) => {
-      const next = new Set(prev);
-      if (text.trim()) next.add(sentenceId);
-      else next.delete(sentenceId);
-      return next;
-    });
 
     if (text === savedText && saveStatus !== "unsaved") {
       return savedEntry || { sentence_id: sentenceId, unchanged: true };
@@ -480,24 +465,13 @@ export default function NormalizationTask({ user, userProfile }) {
     }
   };
 
-  const isNormalizationAnswered = (sentenceId) =>
-    isNormalizationEntryAnswered(annotations[sentenceId]);
-
-  const visibleSentences = buildNormalizationVisibleSentences({
+  const visibleSentences = showUnansweredOnly
+    ? filterBySnapshot(sentences, unansweredSnapshot)
+    : sentences;
+  const unansweredSentences = buildUnansweredNormalizationSentences({
     sentences,
     annotations,
     draftValues,
-    showUnansweredOnly,
-    pinnedSentenceId,
-    answeredInSessionIds: answeredInUnansweredIds,
-  });
-  const unansweredSentences = buildNormalizationVisibleSentences({
-    sentences,
-    annotations,
-    draftValues,
-    showUnansweredOnly: true,
-    pinnedSentenceId: "",
-    answeredInSessionIds: answeredInUnansweredIds,
   });
   const answeredSentences = buildAnsweredNormalizationSentences({
     sentences,
@@ -564,35 +538,37 @@ export default function NormalizationTask({ user, userProfile }) {
 
   const handleJumpToSentence = async (sentenceId) => {
     await flushCurrentDraft();
-    setPinnedSentenceId("");
     setSelectedSentenceId(sentenceId);
     setShowUnansweredPicker(false);
   };
 
   const handleJumpToAnswered = async (sentenceId) => {
     await flushCurrentDraft();
-    setPinnedSentenceId("");
     setShowUnansweredOnly(false);
+    setUnansweredSnapshot(null);
     setSelectedSentenceId(sentenceId);
     setShowAnsweredPicker(false);
   };
 
   const handleUnansweredToggle = async (checked) => {
     const activeSentenceId = currentIdRef.current;
-    setPinnedSentenceId("");
     await flushCurrentDraft();
 
     if (checked) {
-      const upcomingVisible = buildNormalizationVisibleSentences({
-        sentences,
-        annotations: annotationsRef.current,
-        draftValues: draftValuesRef.current,
-        showUnansweredOnly: true,
-        pinnedSentenceId: "",
-        answeredInSessionIds: answeredInUnansweredIds,
+      const snapshot = buildUnansweredIdSnapshot(sentences, (id) => {
+        const entry =
+          annotationsRef.current[id] ?? annotationsRef.current[String(id)];
+        const draft =
+          draftValuesRef.current[id] ?? draftValuesRef.current[String(id)];
+        return (
+          isNormalizationEntryAnswered(entry) ||
+          (typeof draft === "string" ? draft.trim().length > 0 : Boolean(draft))
+        );
       });
-      const firstUnansweredId = upcomingVisible[0]?.id || "";
-      setSelectedSentenceId(firstUnansweredId);
+      const firstId =
+        sentences.find((sentence) => snapshot.has(String(sentence.id)))?.id || "";
+      setUnansweredSnapshot(snapshot);
+      setSelectedSentenceId(firstId);
       setShowUnansweredOnly(true);
       setCurrentIndex(0);
       return;
@@ -601,8 +577,8 @@ export default function NormalizationTask({ user, userProfile }) {
     const fullIndex = sentences.findIndex(
       (sentence) => String(sentence.id) === String(activeSentenceId),
     );
-    setPinnedSentenceId("");
     setShowUnansweredOnly(false);
+    setUnansweredSnapshot(null);
     setSelectedSentenceId(activeSentenceId || sentences[fullIndex]?.id || "");
     setCurrentIndex(fullIndex >= 0 ? fullIndex : 0);
   };
@@ -610,23 +586,13 @@ export default function NormalizationTask({ user, userProfile }) {
   const navigate = async (dir) => {
     const activeSentenceId = currentIdRef.current;
     await saveBeforeNavigation(flushCurrentDraft, () => {
-      const upcomingVisible = buildNormalizationVisibleSentences({
-        sentences,
-        annotations: annotationsRef.current,
-        draftValues: draftValuesRef.current,
-        showUnansweredOnly,
-        pinnedSentenceId: "",
-        answeredInSessionIds: answeredInUnansweredIds,
-      });
       const next = getNextNormalizationIndex({
-        visibleSentences: upcomingVisible,
+        visibleSentences,
         currentSentenceId: activeSentenceId,
         currentIndex,
         direction: dir,
       });
-
-      const nextSentenceId = upcomingVisible[next]?.id || "";
-      setPinnedSentenceId("");
+      const nextSentenceId = visibleSentences[next]?.id || "";
       setSelectedSentenceId(nextSentenceId);
       setCurrentIndex(next);
       if (progressKey && !showUnansweredOnly) {
