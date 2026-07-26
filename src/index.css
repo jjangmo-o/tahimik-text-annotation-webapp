@@ -117,6 +117,8 @@ body::before {
   filter: blur(36px);
   opacity: 0.85;
   z-index: -1;
+  transform: translateZ(0);
+  will-change: transform;
 }
 
 :root[data-theme="dark"] body::before {
@@ -949,6 +951,7 @@ h6 {
   filter: blur(40px);
   opacity: 0.32;
   pointer-events: none;
+  transform: translateZ(0);
 }
 
 .login-bg-orb-1 {
@@ -1183,6 +1186,7 @@ h6 {
   filter: blur(80px);
   opacity: 0.25;
   pointer-events: none;
+  transform: translateZ(0);
 }
 
 .login-bg-orb-1 {
