@@ -29,6 +29,7 @@ import { supabase } from "../lib/supabase";
 import { saveBeforeNavigation } from "../lib/saveBeforeNavigation";
 import { isEscapeKey } from "../lib/dialogKeyboard";
 import { attachSequenceNumbers } from "../lib/sentenceNumbers";
+import { buildUnansweredIdSnapshot, filterBySnapshot } from "../lib/unansweredSnapshot";
 
 function SaveStatusBadge({ status }) {
   if (status === "saved")
@@ -67,6 +68,7 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
   const [saveStatus, setSaveStatus] = useState("saved");
   const [lastSaveError, setLastSaveError] = useState("");
   const [showUnansweredOnly, setShowUnansweredOnly] = useState(false);
+  const [unansweredSnapshot, setUnansweredSnapshot] = useState(null);
   const [showUnansweredPicker, setShowUnansweredPicker] = useState(false);
   const [showAnsweredPicker, setShowAnsweredPicker] = useState(false);
   const [sidebarView, setSidebarView] = useState("labels"); // "labels" | "words"
@@ -151,7 +153,9 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
     sentences,
     annotations,
   });
-  const visibleSentences = showUnansweredOnly ? unansweredSentences : sentences;
+  const visibleSentences = showUnansweredOnly
+    ? filterBySnapshot(sentences, unansweredSnapshot)
+    : sentences;
   const visibleIndex = Math.min(currentIndex, Math.max(visibleSentences.length - 1, 0));
   const currentSentence = visibleSentences[visibleIndex];
     useEffect(() => {
@@ -259,6 +263,9 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
     const activeSentenceId = currentSentence?.id;
 
     if (checked) {
+      setUnansweredSnapshot(
+        buildUnansweredIdSnapshot(sentences, (id) => Boolean(annotations[id])),
+      );
       setShowUnansweredOnly(true);
       setCurrentIndex(0);
       return;
@@ -266,6 +273,7 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
 
     const fullIndex = sentences.findIndex((sentence) => sentence.id === activeSentenceId);
     setShowUnansweredOnly(false);
+    setUnansweredSnapshot(null);
     setCurrentIndex(fullIndex >= 0 ? fullIndex : 0);
   };
 
@@ -295,18 +303,17 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
         (sentence) => String(sentence.id) === String(sentenceId),
       );
       setShowUnansweredOnly(false);
+      setUnansweredSnapshot(null);
       setCurrentIndex(Math.max(0, index));
     });
     setShowAnsweredPicker(false);
   };
 
   useEffect(() => {
-    if (showUnansweredOnly) {
-      setCurrentIndex(0);
-      return;
-    }
-    setCurrentIndex((current) => Math.min(current, Math.max(visibleSentences.length - 1, 0)));
-  }, [showUnansweredOnly, visibleSentences.length]);
+    setCurrentIndex((current) =>
+      Math.min(current, Math.max(visibleSentences.length - 1, 0)),
+    );
+  }, [visibleSentences.length]);
 
   const doneCount = Object.keys(annotations).length;
 
@@ -449,6 +456,19 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
               {currentSentence?.seq ? ` - No. ${currentSentence.seq}` : ""}
               {currentSentence?.id ? ` - Rel ID: ${currentSentence.id}` : ""}
             </span>
+            {isReliabilityAnswered(currentSentence?.id) && (
+              <span
+                style={{
+                  color: "var(--success)",
+                  fontSize: "0.85rem",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "4px",
+                }}
+              >
+                <CheckCircle size={13} /> Answered
+              </span>
+            )}
           </div>
 
           {/* Original sentence */}
@@ -524,7 +544,9 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
             <button
               className="btn btn-primary"
               onClick={() => navigate(1)}
-              disabled={currentIndex === sentences.length - 1}
+              disabled={
+                currentIndex >= visibleSentences.length - 1 || visibleSentences.length === 0
+              }
             >
               Next <ChevronRight size={18} />
             </button>
