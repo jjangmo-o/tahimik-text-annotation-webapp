@@ -1,8 +1,8 @@
-﻿import React, { useState, useEffect, useCallback } from "react";
+﻿import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { labelDictionary } from "../data/rules";
-import { getLabelExamples } from "../data/labelExamples";
-import CommonWordsReference from "./CommonWordsReference";
 import SentencePicker from "./SentencePicker";
+import ReliabilitySidebar from "./ReliabilitySidebar";
+import ReliabilityGuideOverlay from "./ReliabilityGuideOverlay";
 import {
   ChevronLeft,
   ChevronRight,
@@ -10,8 +10,6 @@ import {
   Clock,
   AlertCircle,
   ListChecks,
-  PanelRightOpen,
-  X,
 } from "lucide-react";
 import {
   getSentencesForAnnotator,
@@ -81,6 +79,9 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
   const progressServerSaveRef = React.useRef(null);
   const currentSentenceIdRef = React.useRef(null);
 
+  const handleOpenExpandedGuide = useCallback(() => setShowExpandedGuide(true), []);
+  const handleCloseExpandedGuide = useCallback(() => setShowExpandedGuide(false), []);
+
   useEffect(() => {
     if (!showExpandedGuide) return undefined;
 
@@ -146,16 +147,19 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
     return Boolean(entry);
   };
 
-  const unansweredSentences = sentences.filter(
-    (sentence) => !isReliabilityAnswered(sentence.id),
+  const unansweredSentences = useMemo(
+    () => sentences.filter((sentence) => !annotations[sentence.id]),
+    [sentences, annotations],
   );
-  const answeredSentences = buildAnsweredReliabilitySentences({
-    sentences,
-    annotations,
-  });
-  const visibleSentences = showUnansweredOnly
-    ? filterBySnapshot(sentences, unansweredSnapshot)
-    : sentences;
+  const answeredSentences = useMemo(
+    () => buildAnsweredReliabilitySentences({ sentences, annotations }),
+    [sentences, annotations],
+  );
+  const visibleSentences = useMemo(
+    () =>
+      showUnansweredOnly ? filterBySnapshot(sentences, unansweredSnapshot) : sentences,
+    [showUnansweredOnly, sentences, unansweredSnapshot],
+  );
   const visibleIndex = Math.min(currentIndex, Math.max(visibleSentences.length - 1, 0));
   const currentSentence = visibleSentences[visibleIndex];
     useEffect(() => {
@@ -315,7 +319,7 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
     );
   }, [visibleSentences.length]);
 
-  const doneCount = Object.keys(annotations).length;
+  const doneCount = useMemo(() => Object.keys(annotations).length, [annotations]);
 
   
   if (loading) {
@@ -555,188 +559,17 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
       </div>
 
       {/* Label Dictionary / Common Words Sidebar */}
-      <div className="sidebar glass-panel">
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "12px",
-            marginBottom: "16px",
-            borderBottom: "1px solid var(--panel-border)",
-            paddingBottom: "12px",
-          }}
-        >
-          <div className="sidebar-tab-switcher">
-            <button
-              type="button"
-              className={`sidebar-tab-btn ${sidebarView === "labels" ? "active" : ""}`}
-              onClick={() => setSidebarView("labels")}
-            >
-              Labels
-            </button>
-            <button
-              type="button"
-              className={`sidebar-tab-btn ${sidebarView === "words" ? "active" : ""}`}
-              onClick={() => setSidebarView("words")}
-            >
-              Common Words
-            </button>
-          </div>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => setShowExpandedGuide(true)}
-            style={{ padding: "7px 10px", fontSize: "0.82rem" }}
-            title={
-              sidebarView === "words"
-                ? "Open expanded common words reference"
-                : "Open expanded label dictionary with examples"
-            }
-          >
-            <PanelRightOpen size={15} /> Expand
-          </button>
-        </div>
-        {sidebarView === "labels" ? (
-          labelDictionary.map((label, idx) => (
-            <div
-              key={idx}
-              style={{
-                marginBottom: "16px",
-                paddingBottom: "16px",
-                borderBottom: "1px solid rgba(255,255,255,0.05)",
-              }}
-            >
-              <div
-                style={{
-                  fontSize: "1rem",
-                  color: "var(--accent-primary)",
-                  marginBottom: "4px",
-                  fontWeight: "600",
-                }}
-              >
-                {label.id}
-              </div>
-              <div
-                style={{
-                  fontSize: "0.9rem",
-                  color: "var(--text-primary)",
-                  marginBottom: "4px",
-                }}
-              >
-                <strong>{label.name}</strong>
-              </div>
-              <div
-                style={{ fontSize: "0.85rem", color: "var(--text-secondary)" }}
-              >
-                {label.definition}
-              </div>
-            </div>
-          ))
-        ) : (
-          <CommonWordsReference expanded={false} />
-        )}
-      </div>
+      <ReliabilitySidebar
+        sidebarView={sidebarView}
+        onViewChange={setSidebarView}
+        onExpand={handleOpenExpandedGuide}
+      />
 
       {showExpandedGuide && (
-        <div className="rules-overlay-backdrop" role="dialog" aria-modal="true">
-          <div className="rules-overlay-card">
-            <div className="rules-overlay-header">
-              <div>
-                <h2 className="text-gradient">
-                  {sidebarView === "words"
-                    ? "Common Words Reference"
-                    : "Label Dictionary Guide"}
-                </h2>
-                <p style={{ color: "var(--text-secondary)", marginTop: "4px" }}>
-                  {sidebarView === "words"
-                    ? "Noisy tokens, their normalized form, the noise label(s) they map to, and the rule behind each one."
-                    : "Each noise category with example noisy text and its cleaned-up form."}
-                </p>
-              </div>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setShowExpandedGuide(false)}
-                style={{ padding: "8px 10px" }}
-                aria-label="Close expanded guide"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            {sidebarView === "words" ? (
-              <CommonWordsReference expanded />
-            ) : (
-              labelDictionary.map((label) => (
-                <div
-                  key={label.id}
-                  style={{
-                    marginBottom: "20px",
-                    paddingBottom: "20px",
-                    borderBottom: "1px solid var(--panel-border)",
-                  }}
-                >
-                  <div
-                    style={{
-                      fontSize: "1.05rem",
-                      color: "var(--accent-primary)",
-                      marginBottom: "4px",
-                      fontWeight: "600",
-                    }}
-                  >
-                    {label.id}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: "0.95rem",
-                      color: "var(--text-primary)",
-                      marginBottom: "4px",
-                    }}
-                  >
-                    <strong>{label.name}</strong>
-                  </div>
-                  <div
-                    style={{
-                      fontSize: "0.88rem",
-                      color: "var(--text-secondary)",
-                      marginBottom: "8px",
-                    }}
-                  >
-                    {label.definition}
-                  </div>
-                  {getLabelExamples(label.id).map((example) => (
-                    <div className="label-example" key={example.ruleId}>
-                      <div
-                        style={{
-                          display: "flex",
-                          justifyContent: "space-between",
-                          marginBottom: "6px",
-                          color: "var(--text-secondary)",
-                          fontSize: "0.75rem",
-                          textTransform: "uppercase",
-                          letterSpacing: "0.05em",
-                        }}
-                      >
-                        <span>Before</span>
-                        <span>After</span>
-                      </div>
-                      <div
-                        style={{
-                          display: "grid",
-                          gridTemplateColumns: "1fr 1fr",
-                          gap: "12px",
-                        }}
-                      >
-                        <span className="rule-example">{example.before}</span>
-                        <span className="rule-example">{example.after}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ))
-            )}
-          </div>
-        </div>
+        <ReliabilityGuideOverlay
+          sidebarView={sidebarView}
+          onClose={handleCloseExpandedGuide}
+        />
       )}
       <SentencePicker
         open={showUnansweredPicker}

@@ -1,7 +1,7 @@
-﻿import React, { useCallback, useEffect, useRef, useState } from "react";
-import { normalizationRules } from "../data/rules";
-import CommonWordsReference from "./CommonWordsReference";
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import SentencePicker from "./SentencePicker";
+import NormalizationSidebar from "./NormalizationSidebar";
+import NormalizationGuideOverlay from "./NormalizationGuideOverlay";
 import {
   AlertCircle,
   CheckCircle,
@@ -10,10 +10,8 @@ import {
   ClipboardCheck,
   Clock,
   ListChecks,
-  PanelRightOpen,
   Save,
   ShieldAlert,
-  X,
 } from "lucide-react";
 import {
   getSentencesForAnnotator,
@@ -40,131 +38,6 @@ import { attachSequenceNumbers } from "../lib/sentenceNumbers";
 import { buildUnansweredIdSnapshot, filterBySnapshot } from "../lib/unansweredSnapshot";
 
 const DEBOUNCE_MS = 2000;
-const NORMALIZATION_GUIDE_ROWS = [
-  {
-    normalize: "The full form is clear and the shortcut mainly saves typing.",
-    preserve:
-      "Recognized acronym, initialism, proper-name abbreviation, or reaction marker.",
-    before: "pls help me / bkt siya",
-    after: "please help me / bakit siya",
-  },
-  {
-    normalize:
-      "Only if there is a formal expansion rule and tone is unchanged.",
-    preserve:
-      "Known organization, place, disease, program acronym, or reaction marker.",
-    before: "OMG ang lala / PUP student ako",
-    after: "OMG ang lala / PUP student ako",
-  },
-  {
-    normalize: "The intended word is obvious from context.",
-    preserve:
-      "The intended word is unclear or multiple standard words are possible.",
-    before: "bahat namin / aple",
-    after: "bahay namin / apple",
-  },
-  {
-    normalize:
-      "Missing letter is clear and the result has an accepted base form.",
-    preserve:
-      "The omission is part of slang, identity, or the target word is uncertain.",
-    before: "kaw ba yan / kumua siya",
-    after: "ikaw ba yan / kumuha siya",
-  },
-  {
-    normalize: "The number or symbol replaces a clear sound or repeated unit.",
-    preserve: "It is a username, hashtag, code, brand, or proper name.",
-    before: "d2 ako / gus2 ko / ku2ha",
-    after: "dito ako / gusto ko / kukuha",
-  },
-  {
-    normalize: "Repetition only lengthens an otherwise clear word.",
-    preserve:
-      "Repetition is part of a proper name, username, or unclear base form.",
-    before: "grabeeee naman / cuteee",
-    after: "grabe naman / cute",
-  },
-  {
-    normalize: "Casing is accidental, mixed, or hurts readability.",
-    preserve: "Valid acronym, initialism, or intentionally emphatic all-caps.",
-    before: "aNG Ganda niya",
-    after: "Ang ganda niya",
-  },
-  {
-    normalize:
-      "Fix casing only after protected leading items; do not capitalize just because a sentence starts with username, hashtag, URL, emoji, acronym, or stylized name.",
-    preserve:
-      "Starting item is a valid acronym, username, hashtag, URL, emoji, emoticon, code-like text, or stylized proper name.",
-    before:
-      "😭 sakit naman\n@ANON kaw ba yan\niPhone gamit ko\nOMG ang lala",
-    after:
-      "😭 sakit naman\n@ANON ikaw ba yan\niPhone gamit ko\nOMG ang lala",
-  },
-  {
-    normalize: "Not applicable.",
-    preserve:
-      "All-caps clearly signals shouting, anger, excitement, or strong emotion.",
-    before: "AYOKO NA",
-    after: "AYOKO NA",
-  },
-  {
-    normalize:
-      "Punctuation breaks readability, creates false pauses, or is accidentally repeated.",
-    preserve: "Terminal expressive punctuation carries tone.",
-    before: "hindi,,,, bagay kayo",
-    after: "hindi, bagay kayo",
-  },
-  {
-    normalize:
-      "Only normalize punctuation that is clearly accidental and not expressive.",
-    preserve:
-      "It expresses shock, anger, sarcasm, excitement, doubt, or intensity.",
-    before: "ayoko na!!! / bakit???",
-    after: "ayoko na!!! / bakit???",
-  },
-  {
-    normalize: "Do not normalize by adding punctuation.",
-    preserve:
-      "The sentence has no final period, question mark, or exclamation mark.",
-    before: "di ko alam bakit ganun",
-    after: "hindi ko alam bakit ganoon",
-  },
-  {
-    normalize: "Only fix noise around Tagalog or English words.",
-    preserve: "Tagalog-English mix is meaningful and natural.",
-    before: "di ko gets yan",
-    after: "hindi ko gets yan",
-  },
-  {
-    normalize:
-      "Affix-root boundary is unclear, missing, or inconsistently hyphenated.",
-    preserve: "The English root and Filipino affix are meaningful and natural.",
-    before: "nagconnect ako / mag review tayo",
-    after: "nag-connect ako / mag-review tayo",
-  },
-  {
-    normalize:
-      "Only fix spelling noise around slang if the slang itself is intended.",
-    preserve: "It carries identity, humor, tone, or community meaning.",
-    before: "lodi ang galing / charot lang",
-    after: "lodi ang galing / charot lang",
-  },
-  {
-    normalize:
-      "Never convert emoji to words unless the task explicitly requires it.",
-    preserve: "Emoji conveys emotion, sentiment, tone, or pragmatic meaning.",
-    before:
-      "sakit 😭 / haha 😂",
-    after:
-      "sakit 😭 / haha 😂",
-  },
-  {
-    normalize: "Not applicable.",
-    preserve: "Always preserve original uncertainty and flag for adjudication.",
-    before: "bhay ko siya",
-    after: "NEEDS_REVIEW",
-  },
-];
 
 function SaveStatusBadge({ status }) {
   if (status === "saved") {
@@ -229,6 +102,9 @@ export default function NormalizationTask({ user, userProfile }) {
   const progressIdKey = user?.uid
     ? `tahimik-progress:${user.uid}:normalization:selected-id`
     : "";
+  const handleOpenRulesGuide = useCallback(() => setShowRulesGuide(true), []);
+  const handleCloseRulesGuide = useCallback(() => setShowRulesGuide(false), []);
+
   useEffect(() => {
     if (!showRulesGuide) return undefined;
 
@@ -408,8 +284,8 @@ export default function NormalizationTask({ user, userProfile }) {
   const handleChange = (value) => {
     const sentenceId = currentIdRef.current || "";
     inputValueRef.current = value;
+    draftValuesRef.current = { ...draftValuesRef.current, [sentenceId]: value };
     setInputValue(value);
-    setDraftValueForSentence(sentenceId, value);
     setSaveStatus("unsaved");
     clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
@@ -465,19 +341,20 @@ export default function NormalizationTask({ user, userProfile }) {
     }
   };
 
-  const visibleSentences = showUnansweredOnly
-    ? filterBySnapshot(sentences, unansweredSnapshot)
-    : sentences;
-  const unansweredSentences = buildUnansweredNormalizationSentences({
-    sentences,
-    annotations,
-    draftValues,
-  });
-  const answeredSentences = buildAnsweredNormalizationSentences({
-    sentences,
-    annotations,
-    draftValues,
-  });
+  const visibleSentences = useMemo(
+    () =>
+      showUnansweredOnly ? filterBySnapshot(sentences, unansweredSnapshot) : sentences,
+    [showUnansweredOnly, sentences, unansweredSnapshot],
+  );
+  const unansweredSentences = useMemo(
+    () =>
+      buildUnansweredNormalizationSentences({ sentences, annotations, draftValues }),
+    [sentences, annotations, draftValues],
+  );
+  const answeredSentences = useMemo(
+    () => buildAnsweredNormalizationSentences({ sentences, annotations, draftValues }),
+    [sentences, annotations, draftValues],
+  );
   const indexedSentence =
     visibleSentences[
       Math.min(currentIndex, Math.max(visibleSentences.length - 1, 0))
@@ -607,24 +484,14 @@ export default function NormalizationTask({ user, userProfile }) {
     );
   }, [visibleSentences.length]);
 
-  const assignedSentenceIds = new Set(sentences.map((sentence) => sentence.id));
-  const doneCount = Object.values(annotations).filter(
-    (entry) =>
-      assignedSentenceIds.has(entry.sentence_id || entry.sentenceId) &&
-      (entry.status === "done" ||
-        entry.normalized_text ||
-        entry.normalizedText),
-  ).length;
-
-  const getActionBadge = (action) => {
-    if (action === "FIX")
-      return <span className="badge badge-fix">{action}</span>;
-    if (action === "KEEP")
-      return <span className="badge badge-keep">{action}</span>;
-    if (action === "STANDARDIZE")
-      return <span className="badge badge-standardize">{action}</span>;
-    return <span className="badge badge-review">{action}</span>;
-  };
+  const doneCount = useMemo(() => {
+    const assignedIds = new Set(sentences.map((sentence) => String(sentence.id)));
+    return Object.values(annotations).filter(
+      (entry) =>
+        assignedIds.has(String(entry.sentence_id || entry.sentenceId)) &&
+        (entry.status === "done" || entry.normalized_text || entry.normalizedText),
+    ).length;
+  }, [sentences, annotations]);
 
   if (loading) {
     return (
@@ -901,150 +768,16 @@ export default function NormalizationTask({ user, userProfile }) {
         </div>
       </div>
 
-      <div className="sidebar glass-panel">
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "12px",
-            marginBottom: "16px",
-            borderBottom: "1px solid var(--panel-border)",
-            paddingBottom: "12px",
-          }}
-        >
-          <div className="sidebar-tab-switcher">
-            <button
-              type="button"
-              className={`sidebar-tab-btn ${sidebarView === "rules" ? "active" : ""}`}
-              onClick={() => setSidebarView("rules")}
-            >
-              Rules
-            </button>
-            <button
-              type="button"
-              className={`sidebar-tab-btn ${sidebarView === "words" ? "active" : ""}`}
-              onClick={() => setSidebarView("words")}
-            >
-              Common Words
-            </button>
-          </div>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => setShowRulesGuide(true)}
-            style={{ padding: "7px 10px", fontSize: "0.82rem" }}
-            title={
-              sidebarView === "words"
-                ? "Open expanded common words reference"
-                : "Open expanded normalization rules"
-            }
-          >
-            <PanelRightOpen size={15} /> Expand
-          </button>
-        </div>
-        {sidebarView === "rules"
-          ? normalizationRules.map((rule, idx) => (
-              <div
-                key={idx}
-                style={{
-                  marginBottom: "16px",
-                  paddingBottom: "16px",
-                  borderBottom: "1px solid rgba(255,255,255,0.05)",
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "flex-start",
-                    marginBottom: "8px",
-                  }}
-                >
-                  <strong>{rule.id}</strong>
-                  {getActionBadge(rule.action)}
-                </div>
-                <div
-                  style={{
-                    fontSize: "0.9rem",
-                    color: "var(--text-primary)",
-                    marginBottom: "4px",
-                  }}
-                >
-                  <strong>{rule.name}</strong>
-                </div>
-                <div
-                  style={{
-                    fontSize: "0.85rem",
-                    color: "var(--text-secondary)",
-                    marginBottom: "4px",
-                  }}
-                >
-                  <em>When to apply:</em> {rule.condition}
-                </div>
-                <div style={{ fontSize: "0.85rem", color: "var(--warning)" }}>
-                  <em>Exception:</em> {rule.exception}
-                </div>
-              </div>
-            ))
-          : <CommonWordsReference expanded={false} />}
-      </div>
+      <NormalizationSidebar
+        sidebarView={sidebarView}
+        onViewChange={setSidebarView}
+        onExpand={handleOpenRulesGuide}
+      />
       {showRulesGuide && (
-        <div className="rules-overlay-backdrop" role="dialog" aria-modal="true">
-          <div className="rules-overlay-card">
-            <div className="rules-overlay-header">
-              <div>
-                <h2 className="text-gradient">
-                  {sidebarView === "words"
-                    ? "Common Words Reference"
-                    : "Normalization Rules Guide"}
-                </h2>
-                <p style={{ color: "var(--text-secondary)", marginTop: "4px" }}>
-                  {sidebarView === "words"
-                    ? "Noisy tokens, their normalized form, the noise label(s) they map to, and the rule behind each one."
-                    : "Expanded normalize/preserve guidance and examples."}
-                </p>
-              </div>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setShowRulesGuide(false)}
-                style={{ padding: "8px 10px" }}
-                aria-label="Close normalization rules guide"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            {sidebarView === "words" ? (
-              <CommonWordsReference expanded />
-            ) : (
-              <table className="rules-table">
-                <thead>
-                  <tr>
-                    <th>Normalize / standardize when...</th>
-                    <th>Preserve when...</th>
-                    <th>Before</th>
-                    <th>After</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {NORMALIZATION_GUIDE_ROWS.map((row, index) => (
-                    <tr key={index}>
-                      <td>{row.normalize}</td>
-                      <td>{row.preserve}</td>
-                      <td>
-                        <span className="rule-example">{row.before}</span>
-                      </td>
-                      <td>
-                        <span className="rule-example">{row.after}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-        </div>
+        <NormalizationGuideOverlay
+          sidebarView={sidebarView}
+          onClose={handleCloseRulesGuide}
+        />
       )}
       <SentencePicker
         open={showUnansweredPicker}
