@@ -96,6 +96,7 @@ export default function NormalizationTask({ user, userProfile }) {
   const inputValueRef = useRef("");
   const draftValuesRef = useRef({});
   const annotationsRef = useRef({});
+  const profileSyncedRef = useRef(false);
   const progressKey = user?.uid
     ? `tahimik-progress:${user.uid}:normalization`
     : "";
@@ -229,14 +230,17 @@ export default function NormalizationTask({ user, userProfile }) {
       setSaveStatus("saving");
       setLastSaveError("");
       try {
-        await upsertUserProfile({
-          id: user.uid,
-          email: user.email,
-          name: userProfile?.name || user.displayName || user.email,
-          photoURL: user.photoURL,
-          role: userProfile?.role || user.role || "annotator",
-          reliabilityShuffleOrder: userProfile?.reliabilityShuffleOrder || null,
-        });
+        if (!profileSyncedRef.current) {
+          await upsertUserProfile({
+            id: user.uid,
+            email: user.email,
+            name: userProfile?.name || user.displayName || user.email,
+            photoURL: user.photoURL,
+            role: userProfile?.role || user.role || "annotator",
+            reliabilityShuffleOrder: userProfile?.reliabilityShuffleOrder || null,
+          });
+          profileSyncedRef.current = true;
+        }
         const result = await saveNormalization(
           user.uid,
           sentenceId,

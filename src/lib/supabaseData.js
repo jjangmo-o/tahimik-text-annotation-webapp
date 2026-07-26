@@ -140,6 +140,13 @@ export async function saveNormalization(userId, sentenceId, normalizedText, need
     'Save normalization',
   );
 
+  // The upsert's own .select() normally returns the saved row. Only fall
+  // back to an explicit read-back when it doesn't (e.g. RLS allows insert
+  // but the select needs verifying) so the common path is one round-trip.
+  if (upsertResponse.data) {
+    return upsertResponse;
+  }
+
   const readBackResponse = assertSupabaseOk(
     await supabase
       .from('normalizations')

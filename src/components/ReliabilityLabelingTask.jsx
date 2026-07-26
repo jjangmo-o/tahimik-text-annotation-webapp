@@ -78,6 +78,7 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
     : "";
   const progressServerSaveRef = React.useRef(null);
   const currentSentenceIdRef = React.useRef(null);
+  const profileSyncedRef = React.useRef(false);
 
   const handleOpenExpandedGuide = useCallback(() => setShowExpandedGuide(true), []);
   const handleCloseExpandedGuide = useCallback(() => setShowExpandedGuide(false), []);
@@ -221,14 +222,17 @@ export default function ReliabilityLabelingTask({ user, userProfile }) {
         labelDictionary.forEach((label) => {
           labels[label.id] = labelState[label.id] ? 1 : 0;
         });
-        await upsertUserProfile({
-          id: user.uid,
-          email: user.email,
-          name: userProfile?.name || user.displayName || user.email,
-          photoURL: user.photoURL,
-          role: userProfile?.role || user.role || "annotator",
-          reliabilityShuffleOrder: userProfile?.reliabilityShuffleOrder || null,
-        });
+        if (!profileSyncedRef.current) {
+          await upsertUserProfile({
+            id: user.uid,
+            email: user.email,
+            name: userProfile?.name || user.displayName || user.email,
+            photoURL: user.photoURL,
+            role: userProfile?.role || user.role || "annotator",
+            reliabilityShuffleOrder: userProfile?.reliabilityShuffleOrder || null,
+          });
+          profileSyncedRef.current = true;
+        }
         const result = await saveLabeling(user.uid, sentenceId, labels, false);
         const savedEntry = result?.data || null;
         const data = {
