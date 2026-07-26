@@ -2,8 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import { isEscapeKey } from "../lib/dialogKeyboard";
 import { filterUnansweredSentences } from "../lib/unansweredSearch";
-
-const MAX_RENDERED_ROWS = 300;
+import VirtualList from "./VirtualList";
 
 // Shared by NormalizationTask and ReliabilityLabelingTask: a searchable
 // list of sentences (id + noisy-text preview, plus the saved answer when
@@ -35,9 +34,6 @@ export default function SentencePicker({
     () => filterUnansweredSentences(sentences, query),
     [sentences, query],
   );
-
-  const visible = filtered.slice(0, MAX_RENDERED_ROWS);
-  const truncated = filtered.length > visible.length;
 
   if (!open) return null;
 
@@ -77,17 +73,23 @@ export default function SentencePicker({
           />
         </div>
 
-        {visible.length === 0 ? (
+        {filtered.length === 0 ? (
           <div className="panel-empty">
             {(sentences || []).length === 0 ? emptyMessage : "No matches."}
           </div>
         ) : (
-          <div className="unanswered-picker-list">
-            {visible.map((sentence) => (
+          <VirtualList
+            className="unanswered-picker-list"
+            items={filtered}
+            rowHeight={showAnswer ? 64 : 44}
+            height={Math.round(
+              Math.min(window.innerHeight * 0.55, Math.max(filtered.length, 1) * (showAnswer ? 64 : 44)),
+            )}
+            renderRow={(sentence) => (
               <button
                 type="button"
                 key={sentence.id}
-                className="unanswered-picker-row"
+                className={`unanswered-picker-row ${showAnswer ? "with-answer" : ""}`}
                 onClick={() => onSelect(sentence.id)}
               >
                 <span className="unanswered-picker-seq">
@@ -109,13 +111,12 @@ export default function SentencePicker({
                   </span>
                 )}
               </button>
-            ))}
-          </div>
+            )}
+          />
         )}
-        {truncated && (
+        {filtered.length > 0 && (
           <div className="panel-hint">
-            Showing the first {MAX_RENDERED_ROWS.toLocaleString()} of{" "}
-            {filtered.length.toLocaleString()} — search to narrow it down.
+            Showing all {filtered.length.toLocaleString()} sentence{filtered.length === 1 ? "" : "s"}.
           </div>
         )}
       </div>

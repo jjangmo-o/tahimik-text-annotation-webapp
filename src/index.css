@@ -363,11 +363,7 @@ body::before {
 }
 
 .unanswered-picker-list {
-  max-height: 55vh;
   overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
 }
 
 .unanswered-picker-row {
@@ -375,15 +371,22 @@ body::before {
   align-items: center;
   gap: 12px;
   width: 100%;
+  height: 44px;
+  box-sizing: border-box;
   text-align: left;
-  padding: 10px 12px;
+  padding: 0 12px;
   border-radius: var(--radius-sm);
   background: transparent;
   border: 1px solid transparent;
   cursor: pointer;
+  contain: content;
   transition:
     background-color 150ms ease,
     border-color 150ms ease;
+}
+
+.unanswered-picker-row.with-answer {
+  height: 64px;
 }
 
 .unanswered-picker-row:hover {
