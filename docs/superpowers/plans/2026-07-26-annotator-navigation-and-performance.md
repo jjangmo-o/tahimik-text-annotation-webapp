@@ -50,7 +50,7 @@ Modified files:
 **Interfaces:**
 - Produces: `attachSequenceNumbers(sentences: Array) => Array` — returns a new array where each element is `{ ...sentence, seq: index + 1 }`. Every later task assumes sentences carry `seq`.
 
-- [ ] **Step 1: Install Vitest and add the test script**
+- [x] **Step 1: Install Vitest and add the test script**
 
 ```bash
 npm install --save-dev vitest
@@ -62,7 +62,7 @@ In `package.json` scripts, add:
 "test": "vitest run"
 ```
 
-- [ ] **Step 2: Write the failing test**
+- [x] **Step 2: Write the failing test**
 
 Create `src/lib/__tests__/sentenceNumbers.test.js`:
 
@@ -96,12 +96,12 @@ describe('attachSequenceNumbers', () => {
 });
 ```
 
-- [ ] **Step 3: Run test to verify it fails**
+- [x] **Step 3: Run test to verify it fails**
 
 Run: `npm test`
 Expected: FAIL — cannot resolve `../sentenceNumbers`.
 
-- [ ] **Step 4: Write the implementation**
+- [x] **Step 4: Write the implementation**
 
 Create `src/lib/sentenceNumbers.js`:
 
@@ -113,12 +113,12 @@ export function attachSequenceNumbers(sentences = []) {
 }
 ```
 
-- [ ] **Step 5: Run test to verify it passes**
+- [x] **Step 5: Run test to verify it passes**
 
 Run: `npm test`
 Expected: PASS (3 tests).
 
-- [ ] **Step 6: Wire into ReliabilityLabelingTask**
+- [x] **Step 6: Wire into ReliabilityLabelingTask**
 
 In `src/components/ReliabilityLabelingTask.jsx`:
 
@@ -147,7 +147,7 @@ Update the sentence counter span (currently ~line 444-450) to show the sentence 
 </span>
 ```
 
-- [ ] **Step 7: Wire into NormalizationTask**
+- [x] **Step 7: Wire into NormalizationTask**
 
 In `src/components/NormalizationTask.jsx`:
 
@@ -177,12 +177,12 @@ Update the counter span (currently ~line 803-812):
 </span>
 ```
 
-- [ ] **Step 8: Verify lint + build**
+- [x] **Step 8: Verify lint + build**
 
 Run: `npm run lint` then `npm run build`
 Expected: both succeed.
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add package.json package-lock.json src/lib/sentenceNumbers.js src/lib/__tests__/sentenceNumbers.test.js src/components/ReliabilityLabelingTask.jsx src/components/NormalizationTask.jsx
@@ -203,7 +203,7 @@ git commit -m "feat: attach annotator-relative sentence numbers (seq) and show t
 - Consumes: sentences carrying `seq` from Task 1.
 - Produces: `filterUnansweredSentences(sentences, query)` — unchanged signature; a numeric query (with optional leading `#`) now ALSO exact-matches `seq`; substring matching on id/text/answer is preserved.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `src/lib/__tests__/unansweredSearch.test.js`:
 
@@ -240,12 +240,12 @@ describe('filterUnansweredSentences', () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `npm test`
 Expected: FAIL — numeric/`#` seq queries return wrong rows.
 
-- [ ] **Step 3: Update the implementation**
+- [x] **Step 3: Update the implementation**
 
 Replace the body of `src/lib/unansweredSearch.js` with:
 
@@ -273,12 +273,12 @@ export function filterUnansweredSentences(sentences, query) {
 }
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `npm test`
 Expected: PASS.
 
-- [ ] **Step 5: Show seq in picker rows and update placeholder**
+- [x] **Step 5: Show seq in picker rows and update placeholder**
 
 In `src/components/SentencePicker.jsx`, inside the row button (currently ~line 87-108), add a seq span before the id span:
 
@@ -307,7 +307,7 @@ placeholder={
 }
 ```
 
-- [ ] **Step 6: Add the seq CSS class**
+- [x] **Step 6: Add the seq CSS class**
 
 In `src/index.css`, directly above the `.unanswered-picker-id` rule (~line 398), add:
 
@@ -322,7 +322,7 @@ In `src/index.css`, directly above the `.unanswered-picker-id` rule (~line 398),
 }
 ```
 
-- [ ] **Step 7: Verify lint + build, then commit**
+- [x] **Step 7: Verify lint + build, then commit**
 
 Run: `npm run lint` then `npm run build` — both succeed.
 
@@ -346,7 +346,7 @@ git commit -m "feat: search pickers by annotator sentence number and show #seq i
 - Produces: `computeVirtualRange({ scrollTop, viewportHeight, rowHeight, totalRows, overscan = 8 }) => { start, end, offsetY, totalHeight }` (end is exclusive).
 - Produces: `<VirtualList items rowHeight height renderRow className overscan? />` — `renderRow(item, index)` returns a React node; rows MUST have exactly `rowHeight` px height (enforced via CSS in this task).
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `src/lib/__tests__/virtualRange.test.js`:
 
@@ -393,12 +393,12 @@ describe('computeVirtualRange', () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `npm test`
 Expected: FAIL — cannot resolve `../virtualRange`.
 
-- [ ] **Step 3: Write the implementation**
+- [x] **Step 3: Write the implementation**
 
 Create `src/lib/virtualRange.js`:
 
@@ -426,12 +426,12 @@ export function computeVirtualRange({
 }
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `npm test`
 Expected: PASS.
 
-- [ ] **Step 5: Create the VirtualList component**
+- [x] **Step 5: Create the VirtualList component**
 
 Create `src/components/VirtualList.jsx`:
 
@@ -485,7 +485,7 @@ export default function VirtualList({
 }
 ```
 
-- [ ] **Step 6: Use VirtualList in SentencePicker and drop the cap**
+- [x] **Step 6: Use VirtualList in SentencePicker and drop the cap**
 
 Rewrite the list portion of `src/components/SentencePicker.jsx`:
 
@@ -547,7 +547,7 @@ Rewrite the list portion of `src/components/SentencePicker.jsx`:
 )}
 ```
 
-- [ ] **Step 7: Enforce fixed row heights in CSS**
+- [x] **Step 7: Enforce fixed row heights in CSS**
 
 In `src/index.css`, update the picker rules (~lines 365-427):
 
@@ -588,13 +588,13 @@ Replace `.unanswered-picker-row` with:
 
 (Keep the existing `:hover` and dark-theme hover rules unchanged. `.unanswered-picker-preview`, `.unanswered-picker-answer`, and `.unanswered-picker-main` already ellipsize on one line — leave them as they are.)
 
-- [ ] **Step 8: Verify in the browser**
+- [x] **Step 8: Verify in the browser**
 
 Start the dev server (`npm run dev` or the preview tooling), open a task with many sentences, open "Browse Unanswered" and "Browse Answered":
 - All rows reachable by scrolling (footer says "Showing all N sentences").
 - Scrolling is smooth; searching `#5` jumps to exactly one row.
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add src/lib/virtualRange.js src/lib/__tests__/virtualRange.test.js src/components/VirtualList.jsx src/components/SentencePicker.jsx src/index.css
@@ -616,7 +616,7 @@ git commit -m "feat: virtualize sentence pickers and remove the 300-row cap"
 
 **Behavior being fixed:** toggling a label while "Unanswered only" is on currently saves the answer, which removes the sentence from the live-filtered list — the UI silently jumps to the next sentence and Previous can't go back. After this task, the unanswered list is frozen at the moment the checkbox is ticked: answering keeps the sentence in place, Previous/Next work normally, and the list refreshes only when the checkbox is toggled again.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `src/lib/__tests__/unansweredSnapshot.test.js`:
 
@@ -654,12 +654,12 @@ describe('filterBySnapshot', () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `npm test`
 Expected: FAIL — cannot resolve `../unansweredSnapshot`.
 
-- [ ] **Step 3: Write the implementation**
+- [x] **Step 3: Write the implementation**
 
 Create `src/lib/unansweredSnapshot.js`:
 
@@ -682,12 +682,12 @@ export function filterBySnapshot(sentences = [], snapshotIds = null) {
 }
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `npm test`
 Expected: PASS.
 
-- [ ] **Step 5: Wire the snapshot into ReliabilityLabelingTask**
+- [x] **Step 5: Wire the snapshot into ReliabilityLabelingTask**
 
 In `src/components/ReliabilityLabelingTask.jsx`:
 
@@ -773,19 +773,19 @@ disabled={
 }
 ```
 
-- [ ] **Step 6: Verify in the browser**
+- [x] **Step 6: Verify in the browser**
 
 With the dev server running, in Reliability Labeling:
 - Tick "Unanswered only", toggle a label on a sentence → the view stays on that sentence and shows "✓ Answered".
 - Click Next then Previous → you land back on the sentence you just answered, labels still shown.
 - Untick and re-tick "Unanswered only" → the answered sentence is now gone from the refreshed unanswered list.
 
-- [ ] **Step 7: Run all tests, lint, build**
+- [x] **Step 7: Run all tests, lint, build**
 
 Run: `npm test`, `npm run lint`, `npm run build`
 Expected: all pass.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add src/lib/unansweredSnapshot.js src/lib/__tests__/unansweredSnapshot.test.js src/components/ReliabilityLabelingTask.jsx
@@ -807,7 +807,7 @@ git commit -m "fix: stop unanswered-only mode from auto-advancing after labeling
 - Produces: `buildUnansweredNormalizationSentences({ sentences, annotations, draftValues }) => Array` in `normalizationQueue.js` — replaces `buildNormalizationVisibleSentences` (which is deleted along with the pinning machinery it existed for; the snapshot supersedes pinning).
 - Unchanged exports that stay: `isNormalizationEntryAnswered`, `getNormalizationText`, `getNextNormalizationIndex`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `src/lib/__tests__/normalizationQueue.test.js`:
 
@@ -864,12 +864,12 @@ describe('getNextNormalizationIndex', () => {
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `npm test`
 Expected: FAIL — `buildUnansweredNormalizationSentences` is not exported.
 
-- [ ] **Step 3: Update normalizationQueue.js**
+- [x] **Step 3: Update normalizationQueue.js**
 
 In `src/lib/normalizationQueue.js`: delete `buildNormalizationVisibleSentences` and `hasAnsweredInSession`, and add:
 
@@ -891,12 +891,12 @@ export function buildUnansweredNormalizationSentences({
 }
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `npm test`
 Expected: PASS.
 
-- [ ] **Step 5: Rewire NormalizationTask to the snapshot**
+- [x] **Step 5: Rewire NormalizationTask to the snapshot**
 
 In `src/components/NormalizationTask.jsx`:
 
@@ -991,7 +991,7 @@ const navigate = async (dir) => {
 
 7. In `handleJumpToAnswered`, add `setUnansweredSnapshot(null);` right after `setShowUnansweredOnly(false);`.
 
-- [ ] **Step 6: Verify in the browser**
+- [x] **Step 6: Verify in the browser**
 
 In Normalization with "Unanswered only" ticked:
 - Type an answer → sentence stays put (green Done appears after the debounced save).
@@ -999,12 +999,12 @@ In Normalization with "Unanswered only" ticked:
 - Untick and re-tick the filter → newly answered sentences are gone from the fresh list.
 - With the filter off, Previous/Next and Browse pickers behave as before.
 
-- [ ] **Step 7: Run all tests, lint, build**
+- [x] **Step 7: Run all tests, lint, build**
 
 Run: `npm test`, `npm run lint`, `npm run build`
 Expected: all pass. (`buildAnsweredNormalizationSentences` in `answeredSentences.js` imports only `isNormalizationEntryAnswered`, which still exists — verify the build confirms this.)
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add src/lib/normalizationQueue.js src/lib/__tests__/normalizationQueue.test.js src/components/NormalizationTask.jsx
@@ -1029,7 +1029,7 @@ git commit -m "fix: snapshot-based unanswered-only mode for normalization; remov
 
 Why: every keystroke in the normalization textarea and every label toggle re-renders the whole 700-1100-line component, re-mapping rules/labels sidebars and rebuilding three derived arrays over up to ~5,000 sentences. Memoizing the derived arrays and extracting the static panels removes almost all of that per-keystroke work.
 
-- [ ] **Step 1: Extract the reliability sidebar**
+- [x] **Step 1: Extract the reliability sidebar**
 
 Create `src/components/ReliabilitySidebar.jsx`. Move the entire `<div className="sidebar glass-panel">...</div>` block from `ReliabilityLabelingTask.jsx` (~lines 535-616) into it verbatim, parameterized:
 
@@ -1056,7 +1056,7 @@ export default React.memo(ReliabilitySidebar);
 
 (The JSX inside is a verbatim move from `ReliabilityLabelingTask.jsx` — copy it exactly, only renaming the three callbacks as noted.)
 
-- [ ] **Step 2: Extract the reliability expanded guide**
+- [x] **Step 2: Extract the reliability expanded guide**
 
 Create `src/components/ReliabilityGuideOverlay.jsx`. Move the `showExpandedGuide && (...)` overlay JSX (~lines 618-717 of `ReliabilityLabelingTask.jsx`) into it verbatim:
 
@@ -1100,7 +1100,7 @@ const handleCloseExpandedGuide = useCallback(() => setShowExpandedGuide(false), 
 
 Remove the now-unused imports from `ReliabilityLabelingTask.jsx` (`labelDictionary` stays — it is still used by `handleToggle`/`saveAnnotation`/the toggle grid; remove `getLabelExamples`, `CommonWordsReference`, `PanelRightOpen`, `X` if no longer referenced).
 
-- [ ] **Step 3: Memoize reliability derived data**
+- [x] **Step 3: Memoize reliability derived data**
 
 In `ReliabilityLabelingTask.jsx`, wrap the derived lists (Task 4 versions) in `useMemo` (add `useMemo` to the React import):
 
@@ -1123,7 +1123,7 @@ const doneCount = useMemo(() => Object.keys(annotations).length, [annotations]);
 
 (The old inline `sentences.filter((sentence) => !isReliabilityAnswered(sentence.id))` and plain `doneCount` lines are replaced by these.)
 
-- [ ] **Step 4: Extract the normalization sidebar and guide overlay**
+- [x] **Step 4: Extract the normalization sidebar and guide overlay**
 
 Same pattern for `NormalizationTask.jsx`:
 
@@ -1150,7 +1150,7 @@ const handleCloseRulesGuide = useCallback(() => setShowRulesGuide(false), []);
 
 4. Remove imports that moved (`normalizationRules`, `CommonWordsReference`, `PanelRightOpen`, `X` — keep any still referenced elsewhere in the file).
 
-- [ ] **Step 5: Memoize normalization derived data and stop per-keystroke state churn**
+- [x] **Step 5: Memoize normalization derived data and stop per-keystroke state churn**
 
 In `NormalizationTask.jsx`:
 
@@ -1201,18 +1201,18 @@ const handleChange = (value) => {
 
 `flushCurrentDraft` and `saveAnnotation` still call `setDraftValueForSentence(...)`, which syncs `draftValues` state (and therefore picker counts) on every save/navigation — that is frequent enough for the counts to stay fresh without paying O(5000) recomputes on every keystroke.
 
-- [ ] **Step 6: Verify behavior and feel in the browser**
+- [x] **Step 6: Verify behavior and feel in the browser**
 
 - Normalization: type rapidly in the textarea — no visible stutter; counts on "Browse Unanswered/Answered" update after the debounced save or on navigation.
 - Reliability: toggle labels rapidly — instant response.
 - Sidebars, Expand guides, Common Words tab, dark mode: all render identically to before.
 
-- [ ] **Step 7: Run all tests, lint, build**
+- [x] **Step 7: Run all tests, lint, build**
 
 Run: `npm test`, `npm run lint`, `npm run build`
 Expected: all pass.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add src/components/ReliabilitySidebar.jsx src/components/ReliabilityGuideOverlay.jsx src/components/NormalizationSidebar.jsx src/components/NormalizationGuideOverlay.jsx src/components/ReliabilityLabelingTask.jsx src/components/NormalizationTask.jsx
@@ -1230,7 +1230,7 @@ git commit -m "perf: memoize derived sentence lists and extract static sidebar/g
 
 Why: today EVERY save (each label toggle, each debounced keystroke save) first awaits `upsertUserProfile` — an extra network round-trip that delays the save badge and stacks up latency. The profile does not change mid-session. Additionally `saveNormalization` always performs a verification read-back even when the upsert already returned the row.
 
-- [ ] **Step 1: Upsert the profile once per session (reliability)**
+- [x] **Step 1: Upsert the profile once per session (reliability)**
 
 In `ReliabilityLabelingTask.jsx`, add near the other refs:
 
@@ -1256,11 +1256,11 @@ if (!profileSyncedRef.current) {
 
 (On failure the whole save fails as before and `profileSyncedRef` stays false, so the next save retries the upsert.)
 
-- [ ] **Step 2: Same change in NormalizationTask**
+- [x] **Step 2: Same change in NormalizationTask**
 
 In `NormalizationTask.jsx`, add `const profileSyncedRef = useRef(false);` and apply the identical guard around its `upsertUserProfile` call inside `saveAnnotation`.
 
-- [ ] **Step 3: Skip the redundant read-back in saveNormalization**
+- [x] **Step 3: Skip the redundant read-back in saveNormalization**
 
 In `src/lib/supabaseData.js`, replace the read-back section of `saveNormalization` (~lines 143-159) with:
 
@@ -1291,13 +1291,13 @@ In `src/lib/supabaseData.js`, replace the read-back section of `saveNormalizatio
   return { ...upsertResponse, data: readBackResponse.data };
 ```
 
-- [ ] **Step 4: Verify in the browser**
+- [x] **Step 4: Verify in the browser**
 
 - Reliability: toggle a label → badge goes Saving → All saved noticeably faster; a second toggle saves without the profile request (check the Network tab: `users` upsert appears only once per session).
 - Normalization: type, wait 2s → one `normalizations` request per save, no follow-up select, no `users` upsert after the first save.
 - Reload the page → saved answers still load correctly.
 
-- [ ] **Step 5: Run all tests, lint, build, commit**
+- [x] **Step 5: Run all tests, lint, build, commit**
 
 Run: `npm test`, `npm run lint`, `npm run build` — all pass.
 
@@ -1315,7 +1315,7 @@ git commit -m "perf: one profile upsert per session and skip redundant save read
 
 Why: the fixed full-viewport `body::before` ornament uses `filter: blur(36px)` and the login orbs `blur(40px)`/`blur(80px)`; without their own compositor layers they can force expensive repaints. Promoting them to layers is visually identical.
 
-- [ ] **Step 1: Promote blurred ornaments to compositor layers**
+- [x] **Step 1: Promote blurred ornaments to compositor layers**
 
 In `src/index.css`:
 
@@ -1332,7 +1332,7 @@ To BOTH `.login-bg-orb` rules (~line 934 and ~line 1168), add:
   transform: translateZ(0);
 ```
 
-- [ ] **Step 2: Full verification pass**
+- [x] **Step 2: Full verification pass**
 
 Run: `npm test` — all suites pass.
 Run: `npm run lint` — clean.
@@ -1345,7 +1345,7 @@ In the browser (both light and dark themes):
 4. Header shows `No. <seq>` alongside the RAW-ID on both tasks.
 5. Typing/toggling is fluid; save badge cycles correctly; a save failure (e.g. brief offline) shows the error badge and recovers.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add src/index.css
